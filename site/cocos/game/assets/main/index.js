@@ -44514,9 +44514,9 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
       });
       var _runtime$miniprogramJ, _xiaomanFarmTelemetr, _host7;
       cclegacy._RF.push({}, "ee511YWsCq1DaCvTpDNRWkw", "FarmNetwork", undefined);
-      // Only an explicit localhost preview flag enables the isolated local demonstration.
+      // This standalone Pages build always uses the offline demonstration.
       var previewLocation = globalThis.location;
-      var SERVER_MODE = exports('SERVER_MODE', !(!globalThis.wx && previewLocation && ['localhost', '127.0.0.1'].includes(previewLocation.hostname) && new URLSearchParams(previewLocation.search).get('demo') === '1'));
+      var SERVER_MODE = exports('SERVER_MODE', false);
       var runtime = globalThis.__xiaomanFarmRuntimeConfig__;
       var API_BASE = exports('API_BASE', (runtime == null ? void 0 : runtime.apiBaseUrl) || 'https://api.staging.xiaoman-farm.com/');
       // Inject public runtime configuration before the engine starts; never include AppSecret.
