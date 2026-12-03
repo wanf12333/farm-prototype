@@ -12,23 +12,60 @@ const types = {
   '.jpg':'image/jpeg', '.mp3':'audio/mpeg', '.wav':'audio/wav', '.bin':'application/octet-stream'
 };
 
+const gameIndex = require('node:fs').readFileSync(path.join(source,'game/index.html'),'utf8');
+const startupTextures = new Set([...gameIndex.matchAll(/"(assets\/resources\/native\/[^"\s]+)"/g)].map(match=>'game/'+match[1]));
+
+async function inlineScript(html, relativeSrc, file, bundleImports = false) {
+  const entry = path.join(source, file);
+  const sourceText = bundleImports
+    ? (await esbuild.build({entryPoints:[entry], bundle:true, format:'iife', platform:'browser', write:false, charset:'utf8'})).outputFiles[0].text
+    : await fs.readFile(entry, 'utf8');
+  const escaped = sourceText.replace(/<\/script/gi, '<\\/script');
+  const tag = new RegExp('<script\\b[^>]*?src="' + relativeSrc.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '"[^>]*>\\s*</script>');
+  if (!tag.test(html)) throw Error('Missing startup script '+relativeSrc);
+  return html.replace(tag, () => '<script>'+escaped+'</script>');
+}
+
 async function prepare(file) {
   let bytes = await fs.readFile(path.join(source, file));
   let ext = path.extname(file);
+  if (file === 'index.html') bytes = Buffer.from(await inlineScript(bytes.toString('utf8'), './workspace.js', 'workspace.js'));
   if (file === 'game/index.html') {
+    let html = bytes.toString('utf8');
+    for (const name of ['src/polyfills.bundle.js','src/system.bundle.js']) html = await inlineScript(html, name, 'game/'+name);
+    for (const [src,file] of [['../preview-gifts.js','preview-gifts.js'],['../fixtures.js','fixtures.js'],['../bridge.js?v=2','bridge.js']]) {
+      html = await inlineScript(html, src, file, file === 'bridge.js');
+    }
+    const map = JSON.parse(await fs.readFile(path.join(source,'game/src/import-map.json'),'utf8'));
+    for (const [id,target] of Object.entries(map.imports)) {
+      if (!target.startsWith('.')) throw Error('Unexpected game import '+id);
+      map.imports[id] = './'+path.posix.join('src',target);
+    }
+    const mapTag = /<script\b[^>]*src="src\/import-map\.json"[^>]*>\s*<\/script>/;
+    if (!mapTag.test(html)) throw Error('Missing SystemJS import map');
+    html = html.replace(mapTag, () => '<script type="systemjs-importmap">'+JSON.stringify(map)+'</script>');
+    const style = await fs.readFile(path.join(source,'game/style.css'),'utf8');
+    const styleTag = /<link\b[^>]*href="style\.css"[^>]*>/;
+    if (!styleTag.test(html)) throw Error('Missing game startup stylesheet');
+    html = html.replace(styleTag, () => '<style>'+style+'</style>');
+    const preloads = ['index.js','application.js'].map(src=>'<link rel="preload" as="script" href="./'+src+'">').join('');
+    const settings='<link rel="preload" as="fetch" crossorigin="anonymous" href="./src/settings.json">';
+    html=html.replace('<title>', preloads+settings+'<title>');
+    bytes=Buffer.from(html);
     const register = "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('./quick-assets.js', {scope:'./'}).catch(function(){});</script>";
     bytes = Buffer.from(bytes.toString('utf8').replace('<title>', register+'<title>'));
   }
-  if (['.png','.jpg'].includes(ext) && bytes.length >= 10000) {
+  if (file.startsWith('game/') && ['.png','.jpg'].includes(ext) && bytes.length >= 10000) {
     const image = sharp(bytes);
     const meta = await image.metadata();
+    const startup = startupTextures.has(file) && bytes.length > 200000;
     let encoder = image;
     if (meta.width >= 700 && bytes.length > 150000) {
       // Keep the atlas dimensions and UV coordinates used by Cocos.
-      const small = await image.resize(Math.round(meta.width * .65), Math.round(meta.height * .65), {fit:'fill'}).png().toBuffer();
+      const small = await image.resize(Math.round(meta.width * (startup ? .5 : .65)), Math.round(meta.height * (startup ? .5 : .65)), {fit:'fill'}).png().toBuffer();
       encoder = sharp(small).resize(meta.width, meta.height, {fit:'fill', kernel:'cubic'});
     }
-    const webp = await encoder.webp({quality:meta.width < 700 ? 78 : 65, alphaQuality:90, effort:4}).toBuffer();
+    const webp = await encoder.webp({quality:startup ? 53 : meta.width < 700 ? 78 : 65, alphaQuality:startup ? 82 : 90, effort:4}).toBuffer();
     if (webp.length < bytes.length * .92) { bytes = webp; ext = '.webp'; }
   }
   if (['game/assets/main/index.js','game/cocos-js/cc.js'].includes(file)) {
@@ -68,6 +105,15 @@ async function packagePreview(output, url) {
     }
   }
   await visit('');
+  if (files['release.json']) {
+    const crypto = require('node:crypto');
+    const metadata = JSON.parse(await fs.readFile(path.join(source,'release.json'),'utf8'));
+    const name='game/assets/main/index.js', packed=await fs.readFile(path.join(objects,name));
+    const decoded=files[name]['Content-Encoding']==='br' ? zlib.brotliDecompressSync(packed) : packed;
+    metadata.gameBundleSha256=crypto.createHash('sha256').update(decoded).digest('hex');
+    const body=Buffer.from(JSON.stringify(metadata,null,2)+'\n');
+    await fs.writeFile(path.join(objects,'release.json'),files['release.json']['Content-Encoding']==='br'?zlib.brotliCompressSync(body):body);
+  }
   // One optional worker transfer replaces dozens of round trips. Browsers without
   // service workers continue to load each original asset from its normal URL.
   const workerSource = 'const assets='+JSON.stringify(smallAssets)+';\n'+await fs.readFile(path.join(__dirname,'preview-small-assets.js'),'utf8');

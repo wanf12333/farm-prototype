@@ -35,14 +35,11 @@ wx-page{background:var(--farm-page);color:var(--farm-ink);font-size:3.733333vw;l
 
 .unavailable-service { margin-top: 0; }
 .unavailable-service .title { margin-bottom: 1.866667vw; font-size: 4.8vw; }
-
 /* 玩家端认养选购页面共用布局；基础颜色遵循 player-prototype.wxss。 */
 wx-page{background:var(--farm-page);color:#405b3d}.purchase-page{min-height:100vh;padding:4.266667vw 4.8vw calc(21.333333vw + env(safe-area-inset-bottom));background:var(--farm-page)}.purchase-page .heading{font-size:5.6vw;padding-bottom:3.2vw;margin-bottom:4vw;border-bottom:0.266667vw solid #dce4cd;color:#405b3d}.purchase-page .card{border:0.266667vw solid #dce4cd;border-radius:2.666667vw;box-shadow:none;padding:2.933333vw 3.466667vw;margin:1.866667vw 0;background:var(--farm-surface)}.purchase-page .card.selected{background:#edf4e6;border-color:#688360}.purchase-page .title{font-size:3.733333vw;line-height:1.5}.purchase-page .muted{font-size:3.066667vw;color:#5f6f5a}.sku-bottom{display:flex;justify-content:space-between;align-items:center;gap:2.666667vw;margin-top:2.4vw}.choice-state{font-size:2.933333vw;color:#5f6f5a;white-space:nowrap}.purchase-page .price{font-size:4.266667vw;font-weight:700}.purchase-footer{position:fixed;z-index:10;left:0;right:0;bottom:0;padding:2.666667vw 5.333333vw calc(2.666667vw + env(safe-area-inset-bottom));background:var(--farm-page);border-top:0.133333vw solid #dce4cd}.purchase-footer .primary{background:#496f51;min-height:10.666667vw;border-radius:2.4vw;color:#fffdf2}.guide-action{font-size:3.2vw;text-align:right;color:#5f6f5a;margin:2.133333vw 0}.purchase-page .unavailable{background:#edf1e3}.purchase-page .negative{font-size:3.2vw;color:#954b32}
 .purchase-error button{margin-top:2.133333vw}
-
 /* 居中详情弹窗共用遮罩；关闭时机与内部内容由页面控制。 */
 .modal-mask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:3.733333vw;background:rgba(25,35,24,.48)}
-
 .card.sku-card, .sku-heading { display: flex; align-items: center; }
 .card.sku-card { gap: 2.133333vw; border: 0.266667vw solid var(--farm-divider); border-radius: 3.2vw; margin: 2.4vw 0; padding: 2.666667vw; }
 .card.sku-card.selected { border-color: var(--farm-primary); background: #f2f6e9; }
@@ -61,7 +58,6 @@ wx-page{background:var(--farm-page);color:#405b3d}.purchase-page{min-height:100v
 .sku-card .fact-label { color: var(--farm-muted); display: block; font-size: 2.933333vw; font-weight: normal; margin-bottom: 0.533333vw; }
 .sku-bottom { border-top: 0.133333vw solid var(--farm-divider); margin-top: 1.6vw; padding-top: 0.8vw; }
 .sku-detail-link { padding: 1.066667vw 0; }
-
 .purchase-page { padding: 2.133333vw 3.2vw calc(27.466667vw + env(safe-area-inset-bottom)); }
 .trial-offer { display: flex; align-items: center; }
 .catalog-hero { position: relative; overflow: hidden; border-radius: 3.2vw; background: var(--farm-surface); color: var(--farm-ink); }

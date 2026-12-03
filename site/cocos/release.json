@@ -1,0 +1,20 @@
+{
+  "sourceRepository": "ChuXiaoMan-org/farm-game",
+  "sourceCommit": "cbd14ec3bdc83a6524ea8700694449ffd16e2057",
+  "creatorVersion": "3.8.8",
+  "gameBundleSha256": "0bcc664296ab202201d0c47591d12391e877ac0b55f3d044664fed83d13592f7",
+  "nativeWxmlSha256": "cab9f830d20c1470e63b0ccc566436c8faf105fe5f7683cf46f3146dec2197c2",
+  "nativePages": {
+    "my-adoptions": "my-adoptions/index",
+    "adopt": "adopt/index",
+    "messages": "messages/index",
+    "message-detail": "message-detail/index",
+    "orders": "orders/index",
+    "order": "order/index",
+    "adoption-detail": "adoption-detail/index",
+    "entry": "entry/index",
+    "addresses": "addresses/index",
+    "fresh-gifts": "vegetable-gifts/list",
+    "fresh-gift": "vegetable-gifts/index"
+  }
+}

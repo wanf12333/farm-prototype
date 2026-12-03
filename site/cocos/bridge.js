@@ -11,6 +11,12 @@ async function startPreview(){
     await delay(250);
   }
   const {qa,s,remote,farmApi,perform,CROPS,daily,achievements,atlas,rewards}=await makePreview();
+  window.farmPreviewGift=async (tier, vegetables)=>{
+    const entry=window.previewGifts.entries().find(row=>row.tier===tier);
+    if(!entry)throw Error('礼包不存在');
+    window.previewGifts.select(tier,vegetables);
+    parent.postMessage({giftRoute:entry.route},location.origin);
+  };
   const empty=async()=>({items:[],nextCursor:null});
   const inventory=remote.inventory.items;
   inventory.push({itemCode:'fertilizer',quantity:'2'});
