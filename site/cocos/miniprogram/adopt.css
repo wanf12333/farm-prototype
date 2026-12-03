@@ -1,0 +1,101 @@
+/* 客户端服务页对齐原型 mini-farm-services；不作用于运营界面。 */
+wx-page{background:var(--farm-page);color:var(--farm-ink);font-size:3.733333vw;line-height:1.65}.page{padding:3.733333vw 4.266667vw calc(5.333333vw + env(safe-area-inset-bottom))}.heading{font-size:6.4vw;line-height:1.3;margin:1.6vw 0 3.2vw;color:var(--farm-ink)}.title{font-size:4vw;line-height:1.5;overflow-wrap:break-word}.muted,.note{font-size:3.2vw;line-height:1.7;color:var(--farm-muted)}.card{background:var(--farm-surface);border:0.266667vw solid var(--farm-divider);border-radius:4.266667vw;padding:3.733333vw;margin:2.666667vw 0;box-shadow:none}.primary{min-height:11.733333vw;background:var(--farm-primary);border-radius:2.933333vw;color:#fffdf2;font-weight:600}.secondary{min-height:10.666667vw;border:0.266667vw solid var(--farm-divider);background:#f7f9ee;border-radius:2.4vw;color:#526e48}.small{min-height:9.6vw;padding:1.866667vw 2.933333vw}.row>wx-view{min-width:0;flex:1}.row>button{flex-shrink:0}.actions{gap:2.133333vw}.actions .primary{flex:1}.section{font-size:4vw;margin:4.266667vw 0 2.4vw}.empty{padding:6.4vw 3.733333vw;background:var(--farm-notice);border-radius:3.733333vw;line-height:1.8;color:var(--farm-muted)}.select,input,textarea{background:#fffef6;border:0.266667vw solid #ccd9bd;border-radius:2.666667vw;color:#3f5d40}.select{padding:2.933333vw 3.466667vw}.chip.active,.tag{background:#e9efda;color:#496a47}.selected{border-color:#688360;background:#edf4e6}.list-row{border-bottom-color:var(--farm-divider)}.photo{border-radius:2.933333vw}.page>button{margin-top:2.666667vw}button[disabled]{opacity:.5}
+
+/* 语义状态配合文字，确保常用浅色背景下可读。 */
+.positive{color:#42654b}.negative{color:#954b32}
+.skeleton{background:#e9eddf;border-radius:1.333333vw}
+
+/* 服务封面只承载装饰。正文和按钮独立排版，图片缺失时仍保留浅绿底。 */
+.scene-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--farm-notice);
+  border-radius: 4.266667vw;
+}
+.scene-card-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 55%;
+  pointer-events: none;
+}
+.scene-card-image, .scene-card-fade {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  right: 0;
+}
+.scene-card-fade {
+  background: linear-gradient(90deg, var(--farm-notice) 0%, rgba(230,239,223,.83) 20%, rgba(230,239,223,.18) 68%, rgba(230,239,223,.1) 100%);
+}
+.scene-card-body { position: relative; }
+.banner { background: var(--farm-notice); color: var(--farm-muted); }
+
+.unavailable-service { margin-top: 0; }
+.unavailable-service .title { margin-bottom: 1.866667vw; font-size: 4.8vw; }
+
+/* 玩家端认养选购页面共用布局；基础颜色遵循 player-prototype.wxss。 */
+wx-page{background:var(--farm-page);color:#405b3d}.purchase-page{min-height:100vh;padding:4.266667vw 4.8vw calc(21.333333vw + env(safe-area-inset-bottom));background:var(--farm-page)}.purchase-page .heading{font-size:5.6vw;padding-bottom:3.2vw;margin-bottom:4vw;border-bottom:0.266667vw solid #dce4cd;color:#405b3d}.purchase-page .card{border:0.266667vw solid #dce4cd;border-radius:2.666667vw;box-shadow:none;padding:2.933333vw 3.466667vw;margin:1.866667vw 0;background:var(--farm-surface)}.purchase-page .card.selected{background:#edf4e6;border-color:#688360}.purchase-page .title{font-size:3.733333vw;line-height:1.5}.purchase-page .muted{font-size:3.066667vw;color:#5f6f5a}.sku-bottom{display:flex;justify-content:space-between;align-items:center;gap:2.666667vw;margin-top:2.4vw}.choice-state{font-size:2.933333vw;color:#5f6f5a;white-space:nowrap}.purchase-page .price{font-size:4.266667vw;font-weight:700}.purchase-footer{position:fixed;z-index:10;left:0;right:0;bottom:0;padding:2.666667vw 5.333333vw calc(2.666667vw + env(safe-area-inset-bottom));background:var(--farm-page);border-top:0.133333vw solid #dce4cd}.purchase-footer .primary{background:#496f51;min-height:10.666667vw;border-radius:2.4vw;color:#fffdf2}.guide-action{font-size:3.2vw;text-align:right;color:#5f6f5a;margin:2.133333vw 0}.purchase-page .unavailable{background:#edf1e3}.purchase-page .negative{font-size:3.2vw;color:#954b32}
+.purchase-error button{margin-top:2.133333vw}
+
+/* 居中详情弹窗共用遮罩；关闭时机与内部内容由页面控制。 */
+.modal-mask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:3.733333vw;background:rgba(25,35,24,.48)}
+
+.card.sku-card, .sku-heading { display: flex; align-items: center; }
+.card.sku-card { gap: 2.133333vw; border: 0.266667vw solid var(--farm-divider); border-radius: 3.2vw; margin: 2.4vw 0; padding: 2.666667vw; }
+.card.sku-card.selected { border-color: var(--farm-primary); background: #f2f6e9; }
+.sku-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sku-heading .title { font: bold 4.266667vw/1.35 serif; color: var(--farm-ink); }
+.sku-detail-link { color: var(--farm-primary); font-size: 3.2vw; }
+.sku-art { width: 16%; height: 19.333333vw; }
+.sku-heading { gap: 1.066667vw; align-items: flex-start; }
+.sku-heading .title { flex: 1; }
+.sku-check { flex: none; width: 4.266667vw; height: 4.266667vw; border: 0.266667vw solid var(--farm-muted); border-radius: 50%; text-align: center; line-height: 4.266667vw; font-size: 3.2vw; }
+.selected .sku-check { color: white; border-color: var(--farm-primary); background: var(--farm-primary); }
+.sku-recommendation, .choice-state { color: var(--farm-primary); background: var(--farm-notice); border-radius: 2.666667vw; padding: 0.4vw 1.6vw; font-size: 2.933333vw; }
+.sku-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) minmax(0,1.15fr); margin-top: 1.866667vw; gap: 0.8vw; }
+.sku-fact { font-size: 3.466667vw; font-weight: 600; }
+.sku-price { grid-column: 3; }
+.sku-card .fact-label { color: var(--farm-muted); display: block; font-size: 2.933333vw; font-weight: normal; margin-bottom: 0.533333vw; }
+.sku-bottom { border-top: 0.133333vw solid var(--farm-divider); margin-top: 1.6vw; padding-top: 0.8vw; }
+.sku-detail-link { padding: 1.066667vw 0; }
+
+.purchase-page { padding: 2.133333vw 3.2vw calc(27.466667vw + env(safe-area-inset-bottom)); }
+.trial-offer { display: flex; align-items: center; }
+.catalog-hero { position: relative; overflow: hidden; border-radius: 3.2vw; background: var(--farm-surface); color: var(--farm-ink); }
+.catalog-art { position: absolute; right: 0; width: 70%; height: 100%; }
+.catalog-caption { position: relative; padding: 3.2vw 4.266667vw; background: linear-gradient(90deg, #fffaf0 33%, rgba(255,250,240,.94) 45%, rgba(255,250,240,0) 70%); }
+.catalog-caption .heading { color: var(--farm-ink); font-size: 6.4vw; line-height: 1.25; margin: 1.066667vw 0 0; padding: 0; border: 0; }
+.catalog-step { width: 48%; font-size: 3.2vw; color: var(--farm-muted); }
+.fee-note { color: var(--farm-muted); }
+.purchase-page .card { border-color: var(--farm-divider); border-radius: 3.2vw; margin: 2.4vw 0; padding: 2.666667vw; }
+.purchase-page .card.selected { border-color: var(--farm-primary); background: #f2f6e9; }
+.trial-offer { gap: 2.133333vw; }
+.trial-art { width: 18%; height: 12.8vw; }
+.trial-offer-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trial-title { font: bold 4.266667vw/1.35 serif; color: var(--farm-ink); }
+.trial-link { color: var(--farm-primary); font-size: 3.2vw; }
+.purchase-footer { background: var(--farm-surface); border-color: var(--farm-divider); padding-top: 1.333333vw; }
+.purchase-footer .primary { background: var(--farm-primary); }
+.fee-note { text-align: center; font-size: 3.2vw; margin-bottom: 1.333333vw; }
+.modal-mask.detail-mask { padding: 0; align-items: flex-end; }
+.detail-header { position: relative; text-align: center; padding: 0 8vw 2.4vw; }
+.detail-title, .detail-question, .care-title { font-family: serif; font-weight: 700; }
+.detail-title { font-size: 5.333333vw; }
+.detail-close { position: absolute; top: 0; right: 0; padding: 0 1.6vw; font-size: 5.6vw; line-height: 1.2; }
+.detail-content { max-height: 68vh; font-size: 3.466667vw; line-height: 1.55; overflow-wrap: anywhere; }
+.detail-summary { padding: 2.666667vw 3.2vw; border-radius: 2.666667vw; background: var(--farm-notice); }
+.detail-name, .care-title { font-size: 4.266667vw; font-weight: 650; }
+.detail-facts { display: flex; flex-wrap: wrap; gap: 1.6vw 5.333333vw; margin-top: 1.066667vw; font-weight: 600; }
+.detail-facts wx-text { display: block; font-size: 3.066667vw; font-weight: 400; color: var(--farm-muted); }
+.detail-description { margin-top: 1.333333vw; color: var(--farm-muted); }
+.detail-question { margin: 3.733333vw 0 0.8vw; font-size: 4.8vw; }
+.care-row { display: flex; align-items: center; gap: 2.933333vw; padding: 2.933333vw 0; border-bottom: 0.133333vw solid var(--farm-divider); }
+.care-art { width: 35%; height: 20.266667vw; flex-shrink: 0; border-radius: 1.6vw; }
+.care-copy { flex: 1; min-width: 0; }
+.care-title { margin-bottom: 0.8vw; }
+.detail-section-title { margin: 2.933333vw 0 1.333333vw; font-size: 4vw; font-weight: 650; }
+.detail-done { margin-top: 2.4vw; }
+.sku-detail-modal { width: 100%; box-sizing: border-box; padding: 3.466667vw 4vw calc(2.4vw + env(safe-area-inset-bottom)); border-radius: 4.8vw 4.8vw 0 0; background: var(--farm-surface); color: var(--farm-ink); }

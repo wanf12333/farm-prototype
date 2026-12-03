@@ -1,0 +1,22 @@
+/* 基础色与 app.json 的原生导航背景保持一致。 */
+wx-page {
+  --farm-page: #f8f0df;
+  --farm-surface: #fffaf0;
+  --farm-ink: #243f30;
+  --farm-muted: #516451;
+  --farm-primary: #356447;
+  --farm-notice: #e6efdf;
+  --farm-divider: #e7dbc3;
+}
+wx-page{background:var(--farm-page);color:#344d3c;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:3.733333vw;line-height:1.6}wx-view,wx-text,button,input,textarea{box-sizing:border-box}.page{padding:4.266667vw 3.733333vw calc(5.333333vw + env(safe-area-inset-bottom))}.eyebrow,.muted{color:#7a8973;font-size:3.2vw}.heading{font-size:5.866667vw;font-weight:700;line-height:1.35;margin:1.333333vw 0 1.6vw}.intro{margin-bottom:4.266667vw}.card{background:var(--farm-surface);border:0.133333vw solid #e0e6d9;border-radius:3.733333vw;padding:3.733333vw;margin:2.933333vw 0;box-shadow:0 0.533333vw 1.6vw #344d3c05}.hero{background:#e5ebd8;padding:4.266667vw;border-radius:3.733333vw}.row{display:flex;justify-content:space-between;align-items:center;gap:2.666667vw}.title{font-size:4.266667vw;font-weight:650}.tag{font-size:2.933333vw;padding:0.666667vw 2.4vw;border-radius:4vw;background:#eaf0de;color:#527046;flex-shrink:0}.divider{border-top:0.133333vw solid #e2e7dc;margin:3.2vw 0}.tabs{white-space:nowrap;margin:3.2vw 0}.chip{display:inline-block;border:0.133333vw solid #d7e1cb;border-radius:4.8vw;padding:1.6vw 3.2vw;margin-right:1.866667vw;font-size:3.333333vw;background:#f8faf3}.chip.active{background:#466b50;border-color:#466b50;color:#fff}.actions{display:flex;flex-wrap:wrap;gap:2.133333vw;margin-top:3.2vw}button{font-size:3.733333vw;line-height:1.4;border-radius:2.4vw;padding:2.933333vw 3.733333vw;margin:0;background:#edf2e4;color:#456446}button::after{border:0}.primary{background:#496f53;color:white;width:100%}.secondary{border:0.133333vw solid #cddbbb;background:#f6f8ef}.small{padding:1.866667vw 2.933333vw;font-size:3.333333vw}.empty{text-align:center;padding:9.6vw 3.2vw;color:#7a8973}.amount{font-size:7.733333vw;font-weight:700;color:#496d4b}.link{color:#547749}.field{display:block;margin:3.466667vw 0 1.6vw;color:#607455;font-size:3.466667vw}input,textarea,.select{width:100%;padding:2.933333vw;background:#f7f9f2;border:0.133333vw solid #dce5d3;border-radius:2.133333vw;font-size:3.733333vw;min-height:11.733333vw}input{height:11.733333vw}textarea{height:24vw}.note{font-size:3.066667vw;color:#88947f;margin-top:2.666667vw}.list-row{padding:3.2vw 0;border-bottom:0.133333vw solid #e4e9df}.list-row:last-child{border:0}.positive{color:#60864a;font-weight:650}.negative{color:#a56b4a;font-weight:650}.history{padding:2.666667vw 0;border-bottom:0.133333vw solid #edf0e7;font-size:3.333333vw;word-break:break-all}.photo{width:100%;border-radius:2.4vw}.wrap{word-break:break-all}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2.133333vw;margin:3.2vw 0}.grid button{padding:2.933333vw 0.533333vw}.grid .selected{background:#e1ebc8;border:0.266667vw solid #839e56}.banner{font-size:2.933333vw;background:#e5ebd8;padding:1.333333vw 3.2vw;color:#647c51;text-align:center}.checkline{margin:3.2vw 0;display:flex;align-items:center;gap:2.133333vw}
+
+/* Shared prototype palette from app/mvp.css. */
+wx-page{background:var(--farm-page);color:var(--farm-ink);font-family:Arial,"Microsoft YaHei",sans-serif}.muted{color:var(--farm-muted)}.card{background:var(--farm-surface);border-color:var(--farm-divider)}.primary{background:var(--farm-primary)}.profile{display:flex;align-items:center;gap:3.2vw;padding:3.2vw 0}.profile-icon{font-size:8vw}.wallet-summary{display:flex;justify-content:space-around;text-align:center;background:#e5ebd8;border-radius:3.2vw;padding:3.2vw;margin:2.666667vw 0}.wallet-summary .amount{font-size:5.866667vw}.hero{margin-top:3.2vw}button[disabled]{opacity:.45}
+
+/* U02 页面绑定新增:成长进度条与分区标题 */
+.progress-track{height:2.133333vw;background:#e5ebd8;border-radius:1.6vw;margin:2.133333vw 0;overflow:hidden}
+.progress-fill{height:100%;background:#60864a;border-radius:1.6vw}
+.section{font-size:4vw;font-weight:650;margin:3.466667vw 0 0.8vw;color:#456446}
+
+/* 原生单行输入框由高度居中文字，避免上下内边距挤压输入内容。 */
+input{padding:0 2.933333vw;line-height:11.733333vw}

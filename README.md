@@ -8,6 +8,8 @@ Pages 发布成功后访问：https://wanf12333.github.io/farm-prototype/
 
 实际发布结果见 [Actions](https://github.com/wanf12333/farm-prototype/actions/workflows/pages.yml)。首次部署需在 [Settings → Pages](https://github.com/wanf12333/farm-prototype/settings/pages) 将 Source 设置为 GitHub Actions。
 
+[小满农场 Cocos 界面工作台](https://wanf12333.github.io/farm-prototype/cocos/) 可切换游戏农场、真实农场和小程序页面，使用浏览器本地演示数据。
+
 ## 文件与使用
 
 - `site/index.html`：页面入口。

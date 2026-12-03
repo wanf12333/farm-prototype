@@ -1,0 +1,81 @@
+.entry-page {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-end;
+  padding: 8.533333vw 7.466667vw 19.2vw;
+  padding-bottom: calc(19.2vw + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #a5b5ba, #102a20 75%);
+  color: #fffaf0;
+}
+
+.entry-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.entry-page::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 48%, rgba(9, 29, 21, 0.86) 88%);
+  content: "";
+  pointer-events: none;
+}
+
+.entry-page-failed::after {
+  background: linear-gradient(180deg, transparent 30%, rgba(9, 29, 21, 0.83) 63%);
+}
+
+.entry-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 85.333333vw;
+}
+
+.entry-brand {
+  font-family: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  font-size: 9.066667vw;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.entry-status {
+  margin-top: 2.666667vw;
+  color: #f3f1e8;
+  font-size: 4vw;
+  line-height: 1.55;
+}
+
+.entry-title {
+  margin-top: 3.2vw;
+  font-size: 4.533333vw;
+  font-weight: 650;
+}
+
+.entry-error button {
+  margin: 2.666667vw 0 0;
+  padding: 2.133333vw 3.2vw;
+  border-radius: 2.666667vw;
+  font-size: 4vw;
+  line-height: 1.45;
+}
+
+.entry-retry {
+  background: #fffaf0;
+  color: #243f30;
+}
+
+.entry-orders {
+  border: 1px solid #dce8df;
+  background: #173428;
+  color: #fffaf0;
+}
+
+.entry-error button::after {
+  border: 0;
+}

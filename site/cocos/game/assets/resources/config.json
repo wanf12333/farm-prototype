@@ -1,0 +1,2160 @@
+{
+    "importBase": "import",
+    "nativeBase": "native",
+    "name": "resources",
+    "deps": [],
+    "uuids": [
+        "04cd012f-f843-4e32-aef8-a587a87c99a8",
+        "04cd012f-f843-4e32-aef8-a587a87c99a8@6c48a",
+        "04cd012f-f843-4e32-aef8-a587a87c99a8@f9941",
+        "08611ce5-15ad-499e-8e79-75a3d3f177e1",
+        "08611ce5-15ad-499e-8e79-75a3d3f177e1@6c48a",
+        "08611ce5-15ad-499e-8e79-75a3d3f177e1@f9941",
+        "0a9b7497-da78-4069-863e-adc80dbe1c6e",
+        "0a9b7497-da78-4069-863e-adc80dbe1c6e@6c48a",
+        "0a9b7497-da78-4069-863e-adc80dbe1c6e@f9941",
+        "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94",
+        "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94@6c48a",
+        "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94@f9941",
+        "0c7aa631-5c66-4e81-acc0-40b1826d9c96",
+        "0c7aa631-5c66-4e81-acc0-40b1826d9c96@6c48a",
+        "0c7aa631-5c66-4e81-acc0-40b1826d9c96@f9941",
+        "0c9c97b9-b115-b95e-0f94-6240879fafd8",
+        "0c9c97b9-b115-b95e-0f94-6240879fafd8@6c48a",
+        "0c9c97b9-b115-b95e-0f94-6240879fafd8@f9941",
+        "0f09283f-e838-43f8-6eab-841a19dbae00",
+        "0f09283f-e838-43f8-6eab-841a19dbae00@6c48a",
+        "0f09283f-e838-43f8-6eab-841a19dbae00@f9941",
+        "0fdcca3a3",
+        "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a",
+        "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a@6c48a",
+        "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a@f9941",
+        "121d831f-c70c-4488-8781-b1b0f7e81c27",
+        "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8",
+        "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8@6c48a",
+        "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8@f9941",
+        "16f544d3-bddb-1c55-fa6f-6e3bfd28b929",
+        "16f544d3-bddb-1c55-fa6f-6e3bfd28b929@6c48a",
+        "16f544d3-bddb-1c55-fa6f-6e3bfd28b929@f9941",
+        "1aaa9590-23f5-42a8-a478-ce379f683c41",
+        "1aaa9590-23f5-42a8-a478-ce379f683c41@6c48a",
+        "1aaa9590-23f5-42a8-a478-ce379f683c41@f9941",
+        "1b5f61c3-5503-423f-b36c-41a08d75e01c",
+        "1b5f61c3-5503-423f-b36c-41a08d75e01c@6c48a",
+        "1b5f61c3-5503-423f-b36c-41a08d75e01c@f9941",
+        "1c5b628d-6755-4e26-9caa-617d75fd05c2",
+        "1d01ee35-75d5-463c-9bed-89ff19de9f1e",
+        "1d01ee35-75d5-463c-9bed-89ff19de9f1e@6c48a",
+        "1d01ee35-75d5-463c-9bed-89ff19de9f1e@f9941",
+        "1e1f5fbf-ac4d-3066-52de-2f516979be42",
+        "1e1f5fbf-ac4d-3066-52de-2f516979be42@6c48a",
+        "1e1f5fbf-ac4d-3066-52de-2f516979be42@f9941",
+        "2027954f-3c56-4c43-8521-0ee04dabf007",
+        "2027954f-3c56-4c43-8521-0ee04dabf007@6c48a",
+        "2027954f-3c56-4c43-8521-0ee04dabf007@f9941",
+        "239c435a-e22a-4319-8df2-34ad051c5267",
+        "239c435a-e22a-4319-8df2-34ad051c5267@6c48a",
+        "239c435a-e22a-4319-8df2-34ad051c5267@f9941",
+        "23f1d882-6b2f-4978-a952-5a4cb49277a2",
+        "23f1d882-6b2f-4978-a952-5a4cb49277a2@6c48a",
+        "23f1d882-6b2f-4978-a952-5a4cb49277a2@f9941",
+        "24305906-489f-7f02-d755-2ef7a17c9f24",
+        "24305906-489f-7f02-d755-2ef7a17c9f24@6c48a",
+        "24305906-489f-7f02-d755-2ef7a17c9f24@f9941",
+        "256acbd0-cb54-4e78-857a-3d98726645ee",
+        "256acbd0-cb54-4e78-857a-3d98726645ee@6c48a",
+        "256acbd0-cb54-4e78-857a-3d98726645ee@f9941",
+        "25f592d6-99b9-4eb4-83c0-82267145fc2e",
+        "25f592d6-99b9-4eb4-83c0-82267145fc2e@6c48a",
+        "25f592d6-99b9-4eb4-83c0-82267145fc2e@f9941",
+        "2625236e-d910-4c9c-94b9-d1d3307670f3",
+        "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6",
+        "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6@6c48a",
+        "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6@f9941",
+        "2e3a46c8-5965-db73-5f9c-1c09215c6bc1",
+        "2e3a46c8-5965-db73-5f9c-1c09215c6bc1@6c48a",
+        "2e3a46c8-5965-db73-5f9c-1c09215c6bc1@f9941",
+        "2eb00b76-e038-55a8-4263-d10eb62a31b7",
+        "2eb00b76-e038-55a8-4263-d10eb62a31b7@6c48a",
+        "2eb00b76-e038-55a8-4263-d10eb62a31b7@f9941",
+        "2eb62d32-114b-4485-a2b9-c399dae58c55",
+        "2eb62d32-114b-4485-a2b9-c399dae58c55@6c48a",
+        "2eb62d32-114b-4485-a2b9-c399dae58c55@f9941",
+        "346d459a-8f1a-4707-a283-caccaed6b4b7",
+        "373f0fe4-c693-4312-a48d-41e3ef612cdf",
+        "373f0fe4-c693-4312-a48d-41e3ef612cdf@6c48a",
+        "373f0fe4-c693-4312-a48d-41e3ef612cdf@f9941",
+        "3a5e5169-fff3-550f-997e-45a2d4193561",
+        "3a5e5169-fff3-550f-997e-45a2d4193561@6c48a",
+        "3a5e5169-fff3-550f-997e-45a2d4193561@f9941",
+        "3cfc0811-31cc-f812-7c23-c5557543c2e1",
+        "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0",
+        "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0@6c48a",
+        "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0@f9941",
+        "48bbe185-5516-28ff-16d0-47a65ab35982",
+        "48bbe185-5516-28ff-16d0-47a65ab35982@6c48a",
+        "48bbe185-5516-28ff-16d0-47a65ab35982@f9941",
+        "48f66030-5ac8-e4e1-5bc1-b2ef789552b7",
+        "48f66030-5ac8-e4e1-5bc1-b2ef789552b7@6c48a",
+        "48f66030-5ac8-e4e1-5bc1-b2ef789552b7@f9941",
+        "51a00abf-1d74-8701-c739-4f1a04f28136",
+        "51a00abf-1d74-8701-c739-4f1a04f28136@6c48a",
+        "51a00abf-1d74-8701-c739-4f1a04f28136@f9941",
+        "528c4087-5b27-4f2a-8cd7-5599043e1342",
+        "528c4087-5b27-4f2a-8cd7-5599043e1342@6c48a",
+        "528c4087-5b27-4f2a-8cd7-5599043e1342@f9941",
+        "55f91ca4-bdc9-9900-54a1-34fe8326eaa4",
+        "55f91ca4-bdc9-9900-54a1-34fe8326eaa4@6c48a",
+        "55f91ca4-bdc9-9900-54a1-34fe8326eaa4@f9941",
+        "56fe4294-9717-fcea-f58f-0272c514281b",
+        "56fe4294-9717-fcea-f58f-0272c514281b@6c48a",
+        "56fe4294-9717-fcea-f58f-0272c514281b@f9941",
+        "583c6a76-909f-c123-bdbc-d0e991db04d5",
+        "583c6a76-909f-c123-bdbc-d0e991db04d5@6c48a",
+        "583c6a76-909f-c123-bdbc-d0e991db04d5@f9941",
+        "5b4f85da-f60c-49f6-e333-115d7c0cd2dd",
+        "5b4f85da-f60c-49f6-e333-115d7c0cd2dd@6c48a",
+        "5b4f85da-f60c-49f6-e333-115d7c0cd2dd@f9941",
+        "5b6c51b9-b99f-2140-b1ff-abfde4d6393b",
+        "5b98ea56-12d2-68fb-0007-227f73616979",
+        "5b98ea56-12d2-68fb-0007-227f73616979@6c48a",
+        "5b98ea56-12d2-68fb-0007-227f73616979@f9941",
+        "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04",
+        "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04@6c48a",
+        "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04@f9941",
+        "5ee5b933-c765-4425-ad08-a5bafee23c3c",
+        "5ee5b933-c765-4425-ad08-a5bafee23c3c@6c48a",
+        "5ee5b933-c765-4425-ad08-a5bafee23c3c@f9941",
+        "63763577-2071-4d9a-a4f3-0b0f03813d53",
+        "63763577-2071-4d9a-a4f3-0b0f03813d53@6c48a",
+        "63763577-2071-4d9a-a4f3-0b0f03813d53@f9941",
+        "642c86ff-6294-4060-9812-d0e4225ae02b",
+        "642c86ff-6294-4060-9812-d0e4225ae02b@6c48a",
+        "642c86ff-6294-4060-9812-d0e4225ae02b@f9941",
+        "65826fc2-ca7c-1efa-cb49-23b6f9d8972e",
+        "65826fc2-ca7c-1efa-cb49-23b6f9d8972e@6c48a",
+        "65826fc2-ca7c-1efa-cb49-23b6f9d8972e@f9941",
+        "665a640c-3779-90dc-ee84-baaf783a3469",
+        "665a640c-3779-90dc-ee84-baaf783a3469@6c48a",
+        "665a640c-3779-90dc-ee84-baaf783a3469@f9941",
+        "66a6d343-b975-4001-8a84-d8a0a4da9d03",
+        "66a6d343-b975-4001-8a84-d8a0a4da9d03@6c48a",
+        "66a6d343-b975-4001-8a84-d8a0a4da9d03@f9941",
+        "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1",
+        "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1@6c48a",
+        "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1@f9941",
+        "6bb9fd40-e929-4370-99ab-120ca4a26697",
+        "6bb9fd40-e929-4370-99ab-120ca4a26697@6c48a",
+        "6bb9fd40-e929-4370-99ab-120ca4a26697@f9941",
+        "7b09a865-484b-fadc-ba88-3956e2b516b1",
+        "7b09a865-484b-fadc-ba88-3956e2b516b1@6c48a",
+        "7b09a865-484b-fadc-ba88-3956e2b516b1@f9941",
+        "7d02273e-87e6-8cc4-ca66-cf207e2f90a8",
+        "7d02273e-87e6-8cc4-ca66-cf207e2f90a8@6c48a",
+        "7d02273e-87e6-8cc4-ca66-cf207e2f90a8@f9941",
+        "82470f19-df65-4f03-9406-35cc2c5d26be",
+        "82470f19-df65-4f03-9406-35cc2c5d26be@6c48a",
+        "82470f19-df65-4f03-9406-35cc2c5d26be@f9941",
+        "83c676b3-92e9-493d-88ef-46fe128d537b",
+        "85b92124-105c-466e-9281-0c54c7f1c393",
+        "85b92124-105c-466e-9281-0c54c7f1c393@6c48a",
+        "85b92124-105c-466e-9281-0c54c7f1c393@f9941",
+        "86c9e349-168b-af62-9fb1-efa76f9806d1",
+        "86c9e349-168b-af62-9fb1-efa76f9806d1@6c48a",
+        "86c9e349-168b-af62-9fb1-efa76f9806d1@f9941",
+        "8968c4a1-bc9d-4918-b220-954fdef31c6f",
+        "8968c4a1-bc9d-4918-b220-954fdef31c6f@6c48a",
+        "8968c4a1-bc9d-4918-b220-954fdef31c6f@f9941",
+        "8a8aa538-159e-26e9-d098-35cb7cf94873",
+        "8a8aa538-159e-26e9-d098-35cb7cf94873@6c48a",
+        "8a8aa538-159e-26e9-d098-35cb7cf94873@f9941",
+        "8c7c85d6-8685-41a9-94c5-9d0184a4f54c",
+        "8c7c85d6-8685-41a9-94c5-9d0184a4f54c@6c48a",
+        "8cc3fe22-a9aa-026d-1be8-f76c06df71ab",
+        "8cc3fe22-a9aa-026d-1be8-f76c06df71ab@6c48a",
+        "8cc3fe22-a9aa-026d-1be8-f76c06df71ab@f9941",
+        "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c",
+        "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c@6c48a",
+        "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c@f9941",
+        "8eef7c1e-7aa4-4be2-9d0e-ab6807c52b2d",
+        "95e212ba-b210-5d13-a65d-bce8c1efdf97",
+        "95e212ba-b210-5d13-a65d-bce8c1efdf97@6c48a",
+        "95e212ba-b210-5d13-a65d-bce8c1efdf97@f9941",
+        "9602404e-6f65-4ce2-81bb-b135cd37ffb3",
+        "9b78a719-d64a-2f01-1434-487bb3454e1a",
+        "9b78a719-d64a-2f01-1434-487bb3454e1a@6c48a",
+        "9b78a719-d64a-2f01-1434-487bb3454e1a@f9941",
+        "9bbd40d8-b13c-7c4c-e95c-51416724f767",
+        "9bbd40d8-b13c-7c4c-e95c-51416724f767@6c48a",
+        "9bbd40d8-b13c-7c4c-e95c-51416724f767@f9941",
+        "9d5f1218-1af6-4792-8085-f702b76cad5a",
+        "9d5f1218-1af6-4792-8085-f702b76cad5a@6c48a",
+        "9d5f1218-1af6-4792-8085-f702b76cad5a@f9941",
+        "9e62f725-1655-4b42-9f7d-8963992a56f8",
+        "9e62f725-1655-4b42-9f7d-8963992a56f8@6c48a",
+        "9e62f725-1655-4b42-9f7d-8963992a56f8@f9941",
+        "a24c69db-e28c-4f8c-a319-e7c5c831500c",
+        "a24c69db-e28c-4f8c-a319-e7c5c831500c@6c48a",
+        "a24c69db-e28c-4f8c-a319-e7c5c831500c@f9941",
+        "a561dbfd-e140-446c-848e-a393e189d388",
+        "a561dbfd-e140-446c-848e-a393e189d388@6c48a",
+        "a561dbfd-e140-446c-848e-a393e189d388@f9941",
+        "a6662002-1171-ef2b-f09a-2a19cba1571b",
+        "a6662002-1171-ef2b-f09a-2a19cba1571b@6c48a",
+        "a6662002-1171-ef2b-f09a-2a19cba1571b@f9941",
+        "a7eae76c-ca66-bb95-fcda-79cf2f919f34",
+        "a7eae76c-ca66-bb95-fcda-79cf2f919f34@6c48a",
+        "a7eae76c-ca66-bb95-fcda-79cf2f919f34@f9941",
+        "a9265748-0cb3-4214-9edf-bd75da3b4577",
+        "a9265748-0cb3-4214-9edf-bd75da3b4577@6c48a",
+        "a9265748-0cb3-4214-9edf-bd75da3b4577@f9941",
+        "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76",
+        "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76@6c48a",
+        "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76@f9941",
+        "aacda3ad-0e1b-4e5e-9489-9158303748ad",
+        "aacda3ad-0e1b-4e5e-9489-9158303748ad@6c48a",
+        "aacda3ad-0e1b-4e5e-9489-9158303748ad@f9941",
+        "ab631e80-15da-bd71-3284-0e257889ba45",
+        "ab631e80-15da-bd71-3284-0e257889ba45@6c48a",
+        "ab631e80-15da-bd71-3284-0e257889ba45@f9941",
+        "ab6adf7e-cd14-006c-21d3-828f1a22f351",
+        "ab6adf7e-cd14-006c-21d3-828f1a22f351@6c48a",
+        "ab6adf7e-cd14-006c-21d3-828f1a22f351@f9941",
+        "af34ac29-5e90-7512-a3ca-809e6b02f689",
+        "af34ac29-5e90-7512-a3ca-809e6b02f689@6c48a",
+        "af34ac29-5e90-7512-a3ca-809e6b02f689@f9941",
+        "b041d85e-0afb-4b87-b8ac-7fed101fdf0d",
+        "b041d85e-0afb-4b87-b8ac-7fed101fdf0d@6c48a",
+        "b041d85e-0afb-4b87-b8ac-7fed101fdf0d@f9941",
+        "b113ad3c-9956-5f2d-50d9-88fcb2584e63",
+        "b113ad3c-9956-5f2d-50d9-88fcb2584e63@6c48a",
+        "b113ad3c-9956-5f2d-50d9-88fcb2584e63@f9941",
+        "b3afa1f3-feb7-ab0a-02c8-a5123f527b13",
+        "b3afa1f3-feb7-ab0a-02c8-a5123f527b13@6c48a",
+        "b3afa1f3-feb7-ab0a-02c8-a5123f527b13@f9941",
+        "b7543edd-ed9a-48b1-9534-07d31eb97e0d",
+        "b7543edd-ed9a-48b1-9534-07d31eb97e0d@6c48a",
+        "b7543edd-ed9a-48b1-9534-07d31eb97e0d@f9941",
+        "bb555a3e-408f-46f8-aded-f8dbb6ccbe27",
+        "bb555a3e-408f-46f8-aded-f8dbb6ccbe27@6c48a",
+        "bb555a3e-408f-46f8-aded-f8dbb6ccbe27@f9941",
+        "bd6a3341-02c6-47e7-bec9-3ecee3a44504",
+        "bd6a3341-02c6-47e7-bec9-3ecee3a44504@6c48a",
+        "bd6a3341-02c6-47e7-bec9-3ecee3a44504@f9941",
+        "c0baa72a-ae6f-419c-4fb4-5016107c072e",
+        "c0baa72a-ae6f-419c-4fb4-5016107c072e@6c48a",
+        "c0baa72a-ae6f-419c-4fb4-5016107c072e@f9941",
+        "c1c17367-0a94-4bc4-ae4f-3f1a0df60b72",
+        "c1ea4452-3243-8914-b40f-c5fecc03a4ed",
+        "c1ea4452-3243-8914-b40f-c5fecc03a4ed@6c48a",
+        "c1ea4452-3243-8914-b40f-c5fecc03a4ed@f9941",
+        "c56bfd6d-3a9a-23f4-6e75-4f5c73726212",
+        "c56bfd6d-3a9a-23f4-6e75-4f5c73726212@6c48a",
+        "c56bfd6d-3a9a-23f4-6e75-4f5c73726212@f9941",
+        "c7022f46-3153-f6de-714a-4d22ec4471b9",
+        "c7022f46-3153-f6de-714a-4d22ec4471b9@6c48a",
+        "c7022f46-3153-f6de-714a-4d22ec4471b9@f9941",
+        "c8dd4b02-d12a-2bc9-c14d-5f6117f72772",
+        "c8dd4b02-d12a-2bc9-c14d-5f6117f72772@6c48a",
+        "c8dd4b02-d12a-2bc9-c14d-5f6117f72772@f9941",
+        "ca885a80-3fb0-3bde-262a-091e77f3a3be",
+        "ca885a80-3fb0-3bde-262a-091e77f3a3be@6c48a",
+        "ca885a80-3fb0-3bde-262a-091e77f3a3be@f9941",
+        "cc2242d4-fbb2-4aa3-9aae-220d15161dc2",
+        "cd0be302-ead1-cd16-b4da-f85002bd662f",
+        "cd0be302-ead1-cd16-b4da-f85002bd662f@6c48a",
+        "cd0be302-ead1-cd16-b4da-f85002bd662f@f9941",
+        "d4a1b8db-950e-0f29-4489-563ac694adf8",
+        "d4a1b8db-950e-0f29-4489-563ac694adf8@6c48a",
+        "d4a1b8db-950e-0f29-4489-563ac694adf8@f9941",
+        "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0",
+        "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0@6c48a",
+        "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0@f9941",
+        "da213366-4288-f210-ea46-352d0574369d",
+        "da213366-4288-f210-ea46-352d0574369d@6c48a",
+        "da213366-4288-f210-ea46-352d0574369d@f9941",
+        "daf3370a-08b4-e107-da65-8f3b050b0061",
+        "daf3370a-08b4-e107-da65-8f3b050b0061@6c48a",
+        "daf3370a-08b4-e107-da65-8f3b050b0061@f9941",
+        "dbaa205f-8bae-4044-ae68-f746db1aea4c",
+        "dbaa205f-8bae-4044-ae68-f746db1aea4c@6c48a",
+        "dbaa205f-8bae-4044-ae68-f746db1aea4c@f9941",
+        "dcee4f1a-550d-4e0d-8e87-1cf48649880a",
+        "df5561a4-7e64-47cf-d622-99e4e55ea285",
+        "df5561a4-7e64-47cf-d622-99e4e55ea285@6c48a",
+        "df5561a4-7e64-47cf-d622-99e4e55ea285@f9941",
+        "df7dabfd-4657-45bc-9d60-36ec61d8f551",
+        "df7dabfd-4657-45bc-9d60-36ec61d8f551@6c48a",
+        "df7dabfd-4657-45bc-9d60-36ec61d8f551@f9941",
+        "e062063f-a502-4fd2-a606-d4434b2865d3",
+        "e062063f-a502-4fd2-a606-d4434b2865d3@6c48a",
+        "e062063f-a502-4fd2-a606-d4434b2865d3@f9941",
+        "e1f44a2e-8b9f-4792-925b-3863f889d12d",
+        "e1f44a2e-8b9f-4792-925b-3863f889d12d@6c48a",
+        "e1f44a2e-8b9f-4792-925b-3863f889d12d@f9941",
+        "e552a4f3-e24d-49c7-b4dd-bcca4a05d4de",
+        "e632d754-9667-4995-b280-e8a1ab77c9da",
+        "e632d754-9667-4995-b280-e8a1ab77c9da@6c48a",
+        "e632d754-9667-4995-b280-e8a1ab77c9da@f9941",
+        "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4",
+        "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4@6c48a",
+        "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4@f9941",
+        "ee8f88aa-8086-4299-a8c9-b1b5c8d616f2",
+        "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a",
+        "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a@6c48a",
+        "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a@f9941",
+        "faf87d49-424d-4f1d-9228-d789eebafd20",
+        "faf87d49-424d-4f1d-9228-d789eebafd20@6c48a",
+        "faf87d49-424d-4f1d-9228-d789eebafd20@f9941",
+        "fc5945c3-ff60-44fe-95c0-761932d6a929",
+        "fcfbbc47-50ee-39ec-1f77-38d10ace7138",
+        "fcfbbc47-50ee-39ec-1f77-38d10ace7138@6c48a",
+        "fcfbbc47-50ee-39ec-1f77-38d10ace7138@f9941"
+    ],
+    "paths": {
+        "5b6c51b9-b99f-2140-b1ff-abfde4d6393b": [
+            "real-farm/modal-blur",
+            "cc.EffectAsset",
+            1
+        ],
+        "24305906-489f-7f02-d755-2ef7a17c9f24": [
+            "farm/background-extended",
+            "cc.ImageAsset",
+            1
+        ],
+        "24305906-489f-7f02-d755-2ef7a17c9f24@6c48a": [
+            "farm/background-extended/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "24305906-489f-7f02-d755-2ef7a17c9f24@f9941": [
+            "farm/background-extended/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "3cfc0811-31cc-f812-7c23-c5557543c2e1": [
+            "farm/background-music",
+            "cc.AudioClip",
+            1
+        ],
+        "665a640c-3779-90dc-ee84-baaf783a3469": [
+            "farm/background",
+            "cc.ImageAsset",
+            1
+        ],
+        "665a640c-3779-90dc-ee84-baaf783a3469@6c48a": [
+            "farm/background/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "665a640c-3779-90dc-ee84-baaf783a3469@f9941": [
+            "farm/background/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "b3afa1f3-feb7-ab0a-02c8-a5123f527b13": [
+            "farm/cabbage",
+            "cc.ImageAsset",
+            1
+        ],
+        "b3afa1f3-feb7-ab0a-02c8-a5123f527b13@6c48a": [
+            "farm/cabbage/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "b3afa1f3-feb7-ab0a-02c8-a5123f527b13@f9941": [
+            "farm/cabbage/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "65826fc2-ca7c-1efa-cb49-23b6f9d8972e": [
+            "farm/carrot",
+            "cc.ImageAsset",
+            1
+        ],
+        "65826fc2-ca7c-1efa-cb49-23b6f9d8972e@6c48a": [
+            "farm/carrot/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "65826fc2-ca7c-1efa-cb49-23b6f9d8972e@f9941": [
+            "farm/carrot/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "fc5945c3-ff60-44fe-95c0-761932d6a929": [
+            "farm/click",
+            "cc.AudioClip",
+            1
+        ],
+        "e1f44a2e-8b9f-4792-925b-3863f889d12d": [
+            "farm/collection-vegetables",
+            "cc.ImageAsset",
+            1
+        ],
+        "e1f44a2e-8b9f-4792-925b-3863f889d12d@6c48a": [
+            "farm/collection-vegetables/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "e1f44a2e-8b9f-4792-925b-3863f889d12d@f9941": [
+            "farm/collection-vegetables/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "2027954f-3c56-4c43-8521-0ee04dabf007": [
+            "farm/crop-expansion-a",
+            "cc.ImageAsset",
+            1
+        ],
+        "2027954f-3c56-4c43-8521-0ee04dabf007@6c48a": [
+            "farm/crop-expansion-a/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "2027954f-3c56-4c43-8521-0ee04dabf007@f9941": [
+            "farm/crop-expansion-a/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "1b5f61c3-5503-423f-b36c-41a08d75e01c": [
+            "farm/crop-expansion-b",
+            "cc.ImageAsset",
+            1
+        ],
+        "1b5f61c3-5503-423f-b36c-41a08d75e01c@6c48a": [
+            "farm/crop-expansion-b/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "1b5f61c3-5503-423f-b36c-41a08d75e01c@f9941": [
+            "farm/crop-expansion-b/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "ab6adf7e-cd14-006c-21d3-828f1a22f351": [
+            "farm/extra-crops",
+            "cc.ImageAsset",
+            1
+        ],
+        "ab6adf7e-cd14-006c-21d3-828f1a22f351@6c48a": [
+            "farm/extra-crops/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "ab6adf7e-cd14-006c-21d3-828f1a22f351@f9941": [
+            "farm/extra-crops/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "dcee4f1a-550d-4e0d-8e87-1cf48649880a": [
+            "farm/feedback-card",
+            "cc.AudioClip",
+            1
+        ],
+        "121d831f-c70c-4488-8781-b1b0f7e81c27": [
+            "farm/feedback-coins",
+            "cc.AudioClip",
+            1
+        ],
+        "346d459a-8f1a-4707-a283-caccaed6b4b7": [
+            "farm/feedback-diamond",
+            "cc.AudioClip",
+            1
+        ],
+        "9602404e-6f65-4ce2-81bb-b135cd37ffb3": [
+            "farm/feedback-fertilize",
+            "cc.AudioClip",
+            1
+        ],
+        "c1c17367-0a94-4bc4-ae4f-3f1a0df60b72": [
+            "farm/feedback-level",
+            "cc.AudioClip",
+            1
+        ],
+        "1c5b628d-6755-4e26-9caa-617d75fd05c2": [
+            "farm/feedback-pickup",
+            "cc.AudioClip",
+            1
+        ],
+        "e552a4f3-e24d-49c7-b4dd-bcca4a05d4de": [
+            "farm/feedback-plucked",
+            "cc.AudioClip",
+            1
+        ],
+        "ee8f88aa-8086-4299-a8c9-b1b5c8d616f2": [
+            "farm/feedback-sow",
+            "cc.AudioClip",
+            1
+        ],
+        "8eef7c1e-7aa4-4be2-9d0e-ab6807c52b2d": [
+            "farm/feedback-spray",
+            "cc.AudioClip",
+            1
+        ],
+        "83c676b3-92e9-493d-88ef-46fe128d537b": [
+            "farm/feedback-water",
+            "cc.AudioClip",
+            1
+        ],
+        "239c435a-e22a-4319-8df2-34ad051c5267": [
+            "farm/flower-crops",
+            "cc.ImageAsset",
+            1
+        ],
+        "239c435a-e22a-4319-8df2-34ad051c5267@6c48a": [
+            "farm/flower-crops/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "239c435a-e22a-4319-8df2-34ad051c5267@f9941": [
+            "farm/flower-crops/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "0f09283f-e838-43f8-6eab-841a19dbae00": [
+            "farm/gardener-scene",
+            "cc.ImageAsset",
+            1
+        ],
+        "0f09283f-e838-43f8-6eab-841a19dbae00@6c48a": [
+            "farm/gardener-scene/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "0f09283f-e838-43f8-6eab-841a19dbae00@f9941": [
+            "farm/gardener-scene/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "df5561a4-7e64-47cf-d622-99e4e55ea285": [
+            "farm/gardener-sheet",
+            "cc.ImageAsset",
+            1
+        ],
+        "df5561a4-7e64-47cf-d622-99e4e55ea285@6c48a": [
+            "farm/gardener-sheet/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "df5561a4-7e64-47cf-d622-99e4e55ea285@f9941": [
+            "farm/gardener-sheet/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "9b78a719-d64a-2f01-1434-487bb3454e1a": [
+            "farm/glass-cover-1",
+            "cc.ImageAsset",
+            1
+        ],
+        "9b78a719-d64a-2f01-1434-487bb3454e1a@6c48a": [
+            "farm/glass-cover-1/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "9b78a719-d64a-2f01-1434-487bb3454e1a@f9941": [
+            "farm/glass-cover-1/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c": [
+            "farm/glass-cover-2",
+            "cc.ImageAsset",
+            1
+        ],
+        "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c@6c48a": [
+            "farm/glass-cover-2/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c@f9941": [
+            "farm/glass-cover-2/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "e062063f-a502-4fd2-a606-d4434b2865d3": [
+            "farm/glass-cover-3",
+            "cc.ImageAsset",
+            1
+        ],
+        "e062063f-a502-4fd2-a606-d4434b2865d3@6c48a": [
+            "farm/glass-cover-3/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "e062063f-a502-4fd2-a606-d4434b2865d3@f9941": [
+            "farm/glass-cover-3/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "5b4f85da-f60c-49f6-e333-115d7c0cd2dd": [
+            "farm/glass-cover-4",
+            "cc.ImageAsset",
+            1
+        ],
+        "5b4f85da-f60c-49f6-e333-115d7c0cd2dd@6c48a": [
+            "farm/glass-cover-4/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "5b4f85da-f60c-49f6-e333-115d7c0cd2dd@f9941": [
+            "farm/glass-cover-4/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "2eb00b76-e038-55a8-4263-d10eb62a31b7": [
+            "farm/glass-cover-5",
+            "cc.ImageAsset",
+            1
+        ],
+        "2eb00b76-e038-55a8-4263-d10eb62a31b7@6c48a": [
+            "farm/glass-cover-5/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "2eb00b76-e038-55a8-4263-d10eb62a31b7@f9941": [
+            "farm/glass-cover-5/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "daf3370a-08b4-e107-da65-8f3b050b0061": [
+            "farm/glass-cover-6",
+            "cc.ImageAsset",
+            1
+        ],
+        "daf3370a-08b4-e107-da65-8f3b050b0061@6c48a": [
+            "farm/glass-cover-6/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "daf3370a-08b4-e107-da65-8f3b050b0061@f9941": [
+            "farm/glass-cover-6/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "48bbe185-5516-28ff-16d0-47a65ab35982": [
+            "farm/glass-cover-7",
+            "cc.ImageAsset",
+            1
+        ],
+        "48bbe185-5516-28ff-16d0-47a65ab35982@6c48a": [
+            "farm/glass-cover-7/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "48bbe185-5516-28ff-16d0-47a65ab35982@f9941": [
+            "farm/glass-cover-7/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "ab631e80-15da-bd71-3284-0e257889ba45": [
+            "farm/glass-cover-8",
+            "cc.ImageAsset",
+            1
+        ],
+        "ab631e80-15da-bd71-3284-0e257889ba45@6c48a": [
+            "farm/glass-cover-8/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "ab631e80-15da-bd71-3284-0e257889ba45@f9941": [
+            "farm/glass-cover-8/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "dbaa205f-8bae-4044-ae68-f746db1aea4c": [
+            "farm/greenhouse-outpaint",
+            "cc.ImageAsset",
+            1
+        ],
+        "dbaa205f-8bae-4044-ae68-f746db1aea4c@6c48a": [
+            "farm/greenhouse-outpaint/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "dbaa205f-8bae-4044-ae68-f746db1aea4c@f9941": [
+            "farm/greenhouse-outpaint/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4": [
+            "farm/guide-chick",
+            "cc.ImageAsset",
+            1
+        ],
+        "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4@6c48a": [
+            "farm/guide-chick/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4@f9941": [
+            "farm/guide-chick/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "a24c69db-e28c-4f8c-a319-e7c5c831500c": [
+            "farm/guide-rabbit",
+            "cc.ImageAsset",
+            1
+        ],
+        "a24c69db-e28c-4f8c-a319-e7c5c831500c@6c48a": [
+            "farm/guide-rabbit/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "a24c69db-e28c-4f8c-a319-e7c5c831500c@f9941": [
+            "farm/guide-rabbit/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "1d01ee35-75d5-463c-9bed-89ff19de9f1e": [
+            "farm/guide-squirrel",
+            "cc.ImageAsset",
+            1
+        ],
+        "1d01ee35-75d5-463c-9bed-89ff19de9f1e@6c48a": [
+            "farm/guide-squirrel/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "1d01ee35-75d5-463c-9bed-89ff19de9f1e@f9941": [
+            "farm/guide-squirrel/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "86c9e349-168b-af62-9fb1-efa76f9806d1": [
+            "farm/harvest-badge",
+            "cc.ImageAsset",
+            1
+        ],
+        "86c9e349-168b-af62-9fb1-efa76f9806d1@6c48a": [
+            "farm/harvest-badge/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "86c9e349-168b-af62-9fb1-efa76f9806d1@f9941": [
+            "farm/harvest-badge/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "2625236e-d910-4c9c-94b9-d1d3307670f3": [
+            "farm/harvest-swish",
+            "cc.AudioClip",
+            1
+        ],
+        "2e3a46c8-5965-db73-5f9c-1c09215c6bc1": [
+            "farm/icon-coin",
+            "cc.ImageAsset",
+            1
+        ],
+        "2e3a46c8-5965-db73-5f9c-1c09215c6bc1@6c48a": [
+            "farm/icon-coin/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "2e3a46c8-5965-db73-5f9c-1c09215c6bc1@f9941": [
+            "farm/icon-coin/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "b7543edd-ed9a-48b1-9534-07d31eb97e0d": [
+            "farm/icon-fertilizer-sack",
+            "cc.ImageAsset",
+            1
+        ],
+        "b7543edd-ed9a-48b1-9534-07d31eb97e0d@6c48a": [
+            "farm/icon-fertilizer-sack/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "b7543edd-ed9a-48b1-9534-07d31eb97e0d@f9941": [
+            "farm/icon-fertilizer-sack/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "9d5f1218-1af6-4792-8085-f702b76cad5a": [
+            "farm/icon-friends",
+            "cc.ImageAsset",
+            1
+        ],
+        "9d5f1218-1af6-4792-8085-f702b76cad5a@6c48a": [
+            "farm/icon-friends/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "9d5f1218-1af6-4792-8085-f702b76cad5a@f9941": [
+            "farm/icon-friends/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a": [
+            "farm/icon-harvest-basket",
+            "cc.ImageAsset",
+            1
+        ],
+        "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a@6c48a": [
+            "farm/icon-harvest-basket/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a@f9941": [
+            "farm/icon-harvest-basket/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a": [
+            "farm/icon-harvest-glove",
+            "cc.ImageAsset",
+            1
+        ],
+        "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a@6c48a": [
+            "farm/icon-harvest-glove/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a@f9941": [
+            "farm/icon-harvest-glove/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "04cd012f-f843-4e32-aef8-a587a87c99a8": [
+            "farm/icon-home",
+            "cc.ImageAsset",
+            1
+        ],
+        "04cd012f-f843-4e32-aef8-a587a87c99a8@6c48a": [
+            "farm/icon-home/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "04cd012f-f843-4e32-aef8-a587a87c99a8@f9941": [
+            "farm/icon-home/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1": [
+            "farm/icon-pest-sprayer",
+            "cc.ImageAsset",
+            1
+        ],
+        "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1@6c48a": [
+            "farm/icon-pest-sprayer/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1@f9941": [
+            "farm/icon-pest-sprayer/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "c1ea4452-3243-8914-b40f-c5fecc03a4ed": [
+            "farm/icon-seed-bag",
+            "cc.ImageAsset",
+            1
+        ],
+        "c1ea4452-3243-8914-b40f-c5fecc03a4ed@6c48a": [
+            "farm/icon-seed-bag/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "c1ea4452-3243-8914-b40f-c5fecc03a4ed@f9941": [
+            "farm/icon-seed-bag/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "48f66030-5ac8-e4e1-5bc1-b2ef789552b7": [
+            "farm/icon-seed-lock",
+            "cc.ImageAsset",
+            1
+        ],
+        "48f66030-5ac8-e4e1-5bc1-b2ef789552b7@6c48a": [
+            "farm/icon-seed-lock/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "48f66030-5ac8-e4e1-5bc1-b2ef789552b7@f9941": [
+            "farm/icon-seed-lock/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "ca885a80-3fb0-3bde-262a-091e77f3a3be": [
+            "farm/icon-seed-shop",
+            "cc.ImageAsset",
+            1
+        ],
+        "ca885a80-3fb0-3bde-262a-091e77f3a3be@6c48a": [
+            "farm/icon-seed-shop/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "ca885a80-3fb0-3bde-262a-091e77f3a3be@f9941": [
+            "farm/icon-seed-shop/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "7b09a865-484b-fadc-ba88-3956e2b516b1": [
+            "farm/icon-signin",
+            "cc.ImageAsset",
+            1
+        ],
+        "7b09a865-484b-fadc-ba88-3956e2b516b1@6c48a": [
+            "farm/icon-signin/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "7b09a865-484b-fadc-ba88-3956e2b516b1@f9941": [
+            "farm/icon-signin/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "55f91ca4-bdc9-9900-54a1-34fe8326eaa4": [
+            "farm/icon-sound-off",
+            "cc.ImageAsset",
+            1
+        ],
+        "55f91ca4-bdc9-9900-54a1-34fe8326eaa4@6c48a": [
+            "farm/icon-sound-off/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "55f91ca4-bdc9-9900-54a1-34fe8326eaa4@f9941": [
+            "farm/icon-sound-off/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "583c6a76-909f-c123-bdbc-d0e991db04d5": [
+            "farm/icon-sound-on",
+            "cc.ImageAsset",
+            1
+        ],
+        "583c6a76-909f-c123-bdbc-d0e991db04d5@6c48a": [
+            "farm/icon-sound-on/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "583c6a76-909f-c123-bdbc-d0e991db04d5@f9941": [
+            "farm/icon-sound-on/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0": [
+            "farm/icon-warehouse",
+            "cc.ImageAsset",
+            1
+        ],
+        "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0@6c48a": [
+            "farm/icon-warehouse/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0@f9941": [
+            "farm/icon-warehouse/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "642c86ff-6294-4060-9812-d0e4225ae02b": [
+            "farm/icon-watering-can",
+            "cc.ImageAsset",
+            1
+        ],
+        "642c86ff-6294-4060-9812-d0e4225ae02b@6c48a": [
+            "farm/icon-watering-can/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "642c86ff-6294-4060-9812-d0e4225ae02b@f9941": [
+            "farm/icon-watering-can/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "528c4087-5b27-4f2a-8cd7-5599043e1342": [
+            "farm/painted-crops",
+            "cc.ImageAsset",
+            1
+        ],
+        "528c4087-5b27-4f2a-8cd7-5599043e1342@6c48a": [
+            "farm/painted-crops/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "528c4087-5b27-4f2a-8cd7-5599043e1342@f9941": [
+            "farm/painted-crops/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "0a9b7497-da78-4069-863e-adc80dbe1c6e": [
+            "farm/rare-flower-crops",
+            "cc.ImageAsset",
+            1
+        ],
+        "0a9b7497-da78-4069-863e-adc80dbe1c6e@6c48a": [
+            "farm/rare-flower-crops/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "0a9b7497-da78-4069-863e-adc80dbe1c6e@f9941": [
+            "farm/rare-flower-crops/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "9e62f725-1655-4b42-9f7d-8963992a56f8": [
+            "farm/rare-flower-expansion",
+            "cc.ImageAsset",
+            1
+        ],
+        "9e62f725-1655-4b42-9f7d-8963992a56f8@6c48a": [
+            "farm/rare-flower-expansion/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "9e62f725-1655-4b42-9f7d-8963992a56f8@f9941": [
+            "farm/rare-flower-expansion/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "cc2242d4-fbb2-4aa3-9aae-220d15161dc2": [
+            "farm/reward-chime",
+            "cc.AudioClip",
+            1
+        ],
+        "95e212ba-b210-5d13-a65d-bce8c1efdf97": [
+            "farm/reward-claimed",
+            "cc.ImageAsset",
+            1
+        ],
+        "95e212ba-b210-5d13-a65d-bce8c1efdf97@6c48a": [
+            "farm/reward-claimed/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "95e212ba-b210-5d13-a65d-bce8c1efdf97@f9941": [
+            "farm/reward-claimed/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "c56bfd6d-3a9a-23f4-6e75-4f5c73726212": [
+            "farm/reward-today",
+            "cc.ImageAsset",
+            1
+        ],
+        "c56bfd6d-3a9a-23f4-6e75-4f5c73726212@6c48a": [
+            "farm/reward-today/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "c56bfd6d-3a9a-23f4-6e75-4f5c73726212@f9941": [
+            "farm/reward-today/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "da213366-4288-f210-ea46-352d0574369d": [
+            "farm/reward-waiting",
+            "cc.ImageAsset",
+            1
+        ],
+        "da213366-4288-f210-ea46-352d0574369d@6c48a": [
+            "farm/reward-waiting/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "da213366-4288-f210-ea46-352d0574369d@f9941": [
+            "farm/reward-waiting/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "a7eae76c-ca66-bb95-fcda-79cf2f919f34": [
+            "farm/seed-card-paper",
+            "cc.ImageAsset",
+            1
+        ],
+        "a7eae76c-ca66-bb95-fcda-79cf2f919f34@6c48a": [
+            "farm/seed-card-paper/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "a7eae76c-ca66-bb95-fcda-79cf2f919f34@f9941": [
+            "farm/seed-card-paper/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "bd6a3341-02c6-47e7-bec9-3ecee3a44504": [
+            "farm/share-action-button",
+            "cc.ImageAsset",
+            1
+        ],
+        "bd6a3341-02c6-47e7-bec9-3ecee3a44504@6c48a": [
+            "farm/share-action-button/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "bd6a3341-02c6-47e7-bec9-3ecee3a44504@f9941": [
+            "farm/share-action-button/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "8c7c85d6-8685-41a9-94c5-9d0184a4f54c": [
+            "farm/share-background",
+            "cc.ImageAsset",
+            1
+        ],
+        "8c7c85d6-8685-41a9-94c5-9d0184a4f54c@6c48a": [
+            "farm/share-background/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "df7dabfd-4657-45bc-9d60-36ec61d8f551": [
+            "farm/share-poster-frame",
+            "cc.ImageAsset",
+            1
+        ],
+        "df7dabfd-4657-45bc-9d60-36ec61d8f551@6c48a": [
+            "farm/share-poster-frame/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "df7dabfd-4657-45bc-9d60-36ec61d8f551@f9941": [
+            "farm/share-poster-frame/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "0c9c97b9-b115-b95e-0f94-6240879fafd8": [
+            "farm/shop-quantity-paper",
+            "cc.ImageAsset",
+            1
+        ],
+        "0c9c97b9-b115-b95e-0f94-6240879fafd8@6c48a": [
+            "farm/shop-quantity-paper/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "0c9c97b9-b115-b95e-0f94-6240879fafd8@f9941": [
+            "farm/shop-quantity-paper/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "c7022f46-3153-f6de-714a-4d22ec4471b9": [
+            "farm/shop-row-paper",
+            "cc.ImageAsset",
+            1
+        ],
+        "c7022f46-3153-f6de-714a-4d22ec4471b9@6c48a": [
+            "farm/shop-row-paper/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "c7022f46-3153-f6de-714a-4d22ec4471b9@f9941": [
+            "farm/shop-row-paper/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "a6662002-1171-ef2b-f09a-2a19cba1571b": [
+            "farm/sign-claim-button",
+            "cc.ImageAsset",
+            1
+        ],
+        "a6662002-1171-ef2b-f09a-2a19cba1571b@6c48a": [
+            "farm/sign-claim-button/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "a6662002-1171-ef2b-f09a-2a19cba1571b@f9941": [
+            "farm/sign-claim-button/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "fcfbbc47-50ee-39ec-1f77-38d10ace7138": [
+            "farm/tomato",
+            "cc.ImageAsset",
+            1
+        ],
+        "fcfbbc47-50ee-39ec-1f77-38d10ace7138@6c48a": [
+            "farm/tomato/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "fcfbbc47-50ee-39ec-1f77-38d10ace7138@f9941": [
+            "farm/tomato/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94": [
+            "farm/treasure-jar",
+            "cc.ImageAsset",
+            1
+        ],
+        "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94@6c48a": [
+            "farm/treasure-jar/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94@f9941": [
+            "farm/treasure-jar/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "66a6d343-b975-4001-8a84-d8a0a4da9d03": [
+            "farm/visitor-courier",
+            "cc.ImageAsset",
+            1
+        ],
+        "66a6d343-b975-4001-8a84-d8a0a4da9d03@6c48a": [
+            "farm/visitor-courier/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "66a6d343-b975-4001-8a84-d8a0a4da9d03@f9941": [
+            "farm/visitor-courier/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "256acbd0-cb54-4e78-857a-3d98726645ee": [
+            "real-farm/adoption-beds-2",
+            "cc.ImageAsset",
+            1
+        ],
+        "256acbd0-cb54-4e78-857a-3d98726645ee@6c48a": [
+            "real-farm/adoption-beds-2/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "256acbd0-cb54-4e78-857a-3d98726645ee@f9941": [
+            "real-farm/adoption-beds-2/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "a9265748-0cb3-4214-9edf-bd75da3b4577": [
+            "real-farm/adoption-beds-4",
+            "cc.ImageAsset",
+            1
+        ],
+        "a9265748-0cb3-4214-9edf-bd75da3b4577@6c48a": [
+            "real-farm/adoption-beds-4/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "a9265748-0cb3-4214-9edf-bd75da3b4577@f9941": [
+            "real-farm/adoption-beds-4/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "0c7aa631-5c66-4e81-acc0-40b1826d9c96": [
+            "real-farm/adoption-beds-6",
+            "cc.ImageAsset",
+            1
+        ],
+        "0c7aa631-5c66-4e81-acc0-40b1826d9c96@6c48a": [
+            "real-farm/adoption-beds-6/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "0c7aa631-5c66-4e81-acc0-40b1826d9c96@f9941": [
+            "real-farm/adoption-beds-6/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "82470f19-df65-4f03-9406-35cc2c5d26be": [
+            "real-farm/adoption-garden",
+            "cc.ImageAsset",
+            1
+        ],
+        "82470f19-df65-4f03-9406-35cc2c5d26be@6c48a": [
+            "real-farm/adoption-garden/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "82470f19-df65-4f03-9406-35cc2c5d26be@f9941": [
+            "real-farm/adoption-garden/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "85b92124-105c-466e-9281-0c54c7f1c393": [
+            "real-farm/adoption-sprout",
+            "cc.ImageAsset",
+            1
+        ],
+        "85b92124-105c-466e-9281-0c54c7f1c393@6c48a": [
+            "real-farm/adoption-sprout/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "85b92124-105c-466e-9281-0c54c7f1c393@f9941": [
+            "real-farm/adoption-sprout/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "2eb62d32-114b-4485-a2b9-c399dae58c55": [
+            "real-farm/gardener-idle-hoe",
+            "cc.ImageAsset",
+            1
+        ],
+        "2eb62d32-114b-4485-a2b9-c399dae58c55@6c48a": [
+            "real-farm/gardener-idle-hoe/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "2eb62d32-114b-4485-a2b9-c399dae58c55@f9941": [
+            "real-farm/gardener-idle-hoe/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "23f1d882-6b2f-4978-a952-5a4cb49277a2": [
+            "real-farm/onboarding-chapter-1",
+            "cc.ImageAsset",
+            1
+        ],
+        "23f1d882-6b2f-4978-a952-5a4cb49277a2@6c48a": [
+            "real-farm/onboarding-chapter-1/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "23f1d882-6b2f-4978-a952-5a4cb49277a2@f9941": [
+            "real-farm/onboarding-chapter-1/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "e632d754-9667-4995-b280-e8a1ab77c9da": [
+            "real-farm/onboarding-chapter-2",
+            "cc.ImageAsset",
+            1
+        ],
+        "e632d754-9667-4995-b280-e8a1ab77c9da@6c48a": [
+            "real-farm/onboarding-chapter-2/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "e632d754-9667-4995-b280-e8a1ab77c9da@f9941": [
+            "real-farm/onboarding-chapter-2/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "08611ce5-15ad-499e-8e79-75a3d3f177e1": [
+            "real-farm/onboarding-chapter-3",
+            "cc.ImageAsset",
+            1
+        ],
+        "08611ce5-15ad-499e-8e79-75a3d3f177e1@6c48a": [
+            "real-farm/onboarding-chapter-3/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "08611ce5-15ad-499e-8e79-75a3d3f177e1@f9941": [
+            "real-farm/onboarding-chapter-3/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "8968c4a1-bc9d-4918-b220-954fdef31c6f": [
+            "real-farm/onboarding-chapter-4",
+            "cc.ImageAsset",
+            1
+        ],
+        "8968c4a1-bc9d-4918-b220-954fdef31c6f@6c48a": [
+            "real-farm/onboarding-chapter-4/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "8968c4a1-bc9d-4918-b220-954fdef31c6f@f9941": [
+            "real-farm/onboarding-chapter-4/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "a561dbfd-e140-446c-848e-a393e189d388": [
+            "real-farm/onboarding-chapter-5",
+            "cc.ImageAsset",
+            1
+        ],
+        "a561dbfd-e140-446c-848e-a393e189d388@6c48a": [
+            "real-farm/onboarding-chapter-5/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "a561dbfd-e140-446c-848e-a393e189d388@f9941": [
+            "real-farm/onboarding-chapter-5/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "1aaa9590-23f5-42a8-a478-ce379f683c41": [
+            "real-farm/onboarding-chapter-6",
+            "cc.ImageAsset",
+            1
+        ],
+        "1aaa9590-23f5-42a8-a478-ce379f683c41@6c48a": [
+            "real-farm/onboarding-chapter-6/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "1aaa9590-23f5-42a8-a478-ce379f683c41@f9941": [
+            "real-farm/onboarding-chapter-6/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "373f0fe4-c693-4312-a48d-41e3ef612cdf": [
+            "real-farm/onboarding-dining",
+            "cc.ImageAsset",
+            1
+        ],
+        "373f0fe4-c693-4312-a48d-41e3ef612cdf@6c48a": [
+            "real-farm/onboarding-dining/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "373f0fe4-c693-4312-a48d-41e3ef612cdf@f9941": [
+            "real-farm/onboarding-dining/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "b041d85e-0afb-4b87-b8ac-7fed101fdf0d": [
+            "real-farm/onboarding-harvest-finale",
+            "cc.ImageAsset",
+            1
+        ],
+        "b041d85e-0afb-4b87-b8ac-7fed101fdf0d@6c48a": [
+            "real-farm/onboarding-harvest-finale/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "b041d85e-0afb-4b87-b8ac-7fed101fdf0d@f9941": [
+            "real-farm/onboarding-harvest-finale/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8": [
+            "real-farm/onboarding-photo-example",
+            "cc.ImageAsset",
+            1
+        ],
+        "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8@6c48a": [
+            "real-farm/onboarding-photo-example/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8@f9941": [
+            "real-farm/onboarding-photo-example/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "faf87d49-424d-4f1d-9228-d789eebafd20": [
+            "real-farm/onboarding-sowing-feedback",
+            "cc.ImageAsset",
+            1
+        ],
+        "faf87d49-424d-4f1d-9228-d789eebafd20@6c48a": [
+            "real-farm/onboarding-sowing-feedback/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "faf87d49-424d-4f1d-9228-d789eebafd20@f9941": [
+            "real-farm/onboarding-sowing-feedback/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "51a00abf-1d74-8701-c739-4f1a04f28136": [
+            "real-farm/real-backdrop",
+            "cc.ImageAsset",
+            1
+        ],
+        "51a00abf-1d74-8701-c739-4f1a04f28136@6c48a": [
+            "real-farm/real-backdrop/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "51a00abf-1d74-8701-c739-4f1a04f28136@f9941": [
+            "real-farm/real-backdrop/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "d4a1b8db-950e-0f29-4489-563ac694adf8": [
+            "real-farm/real-background",
+            "cc.ImageAsset",
+            1
+        ],
+        "d4a1b8db-950e-0f29-4489-563ac694adf8@6c48a": [
+            "real-farm/real-background/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "d4a1b8db-950e-0f29-4489-563ac694adf8@f9941": [
+            "real-farm/real-background/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "5ee5b933-c765-4425-ad08-a5bafee23c3c": [
+            "real-farm/real-field-entry",
+            "cc.ImageAsset",
+            1
+        ],
+        "5ee5b933-c765-4425-ad08-a5bafee23c3c@6c48a": [
+            "real-farm/real-field-entry/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "5ee5b933-c765-4425-ad08-a5bafee23c3c@f9941": [
+            "real-farm/real-field-entry/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "bb555a3e-408f-46f8-aded-f8dbb6ccbe27": [
+            "real-farm/real-field-mulch",
+            "cc.ImageAsset",
+            1
+        ],
+        "bb555a3e-408f-46f8-aded-f8dbb6ccbe27@6c48a": [
+            "real-farm/real-field-mulch/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "bb555a3e-408f-46f8-aded-f8dbb6ccbe27@f9941": [
+            "real-farm/real-field-mulch/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "aacda3ad-0e1b-4e5e-9489-9158303748ad": [
+            "real-farm/real-field-tile",
+            "cc.ImageAsset",
+            1
+        ],
+        "aacda3ad-0e1b-4e5e-9489-9158303748ad@6c48a": [
+            "real-farm/real-field-tile/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "aacda3ad-0e1b-4e5e-9489-9158303748ad@f9941": [
+            "real-farm/real-field-tile/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76": [
+            "real-farm/real-garden-nameplate",
+            "cc.ImageAsset",
+            1
+        ],
+        "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76@6c48a": [
+            "real-farm/real-garden-nameplate/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76@f9941": [
+            "real-farm/real-garden-nameplate/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "5b98ea56-12d2-68fb-0007-227f73616979": [
+            "real-farm/real-growth-reference",
+            "cc.ImageAsset",
+            1
+        ],
+        "5b98ea56-12d2-68fb-0007-227f73616979@6c48a": [
+            "real-farm/real-growth-reference/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "5b98ea56-12d2-68fb-0007-227f73616979@f9941": [
+            "real-farm/real-growth-reference/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "56fe4294-9717-fcea-f58f-0272c514281b": [
+            "real-farm/real-growth",
+            "cc.ImageAsset",
+            1
+        ],
+        "56fe4294-9717-fcea-f58f-0272c514281b@6c48a": [
+            "real-farm/real-growth/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "56fe4294-9717-fcea-f58f-0272c514281b@f9941": [
+            "real-farm/real-growth/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6": [
+            "real-farm/real-house-layer",
+            "cc.ImageAsset",
+            1
+        ],
+        "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6@6c48a": [
+            "real-farm/real-house-layer/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6@f9941": [
+            "real-farm/real-house-layer/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "63763577-2071-4d9a-a4f3-0b0f03813d53": [
+            "real-farm/real-return-arrow",
+            "cc.ImageAsset",
+            1
+        ],
+        "63763577-2071-4d9a-a4f3-0b0f03813d53@6c48a": [
+            "real-farm/real-return-arrow/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "63763577-2071-4d9a-a4f3-0b0f03813d53@f9941": [
+            "real-farm/real-return-arrow/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "6bb9fd40-e929-4370-99ab-120ca4a26697": [
+            "real-farm/real-seedbed-pit",
+            "cc.ImageAsset",
+            1
+        ],
+        "6bb9fd40-e929-4370-99ab-120ca4a26697@6c48a": [
+            "real-farm/real-seedbed-pit/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "6bb9fd40-e929-4370-99ab-120ca4a26697@f9941": [
+            "real-farm/real-seedbed-pit/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "8cc3fe22-a9aa-026d-1be8-f76c06df71ab": [
+            "real-farm/real-sign",
+            "cc.ImageAsset",
+            1
+        ],
+        "8cc3fe22-a9aa-026d-1be8-f76c06df71ab@6c48a": [
+            "real-farm/real-sign/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "8cc3fe22-a9aa-026d-1be8-f76c06df71ab@f9941": [
+            "real-farm/real-sign/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "c8dd4b02-d12a-2bc9-c14d-5f6117f72772": [
+            "real-farm/real-soil",
+            "cc.ImageAsset",
+            1
+        ],
+        "c8dd4b02-d12a-2bc9-c14d-5f6117f72772@6c48a": [
+            "real-farm/real-soil/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "c8dd4b02-d12a-2bc9-c14d-5f6117f72772@f9941": [
+            "real-farm/real-soil/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04": [
+            "real-farm/real-ui",
+            "cc.ImageAsset",
+            1
+        ],
+        "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04@6c48a": [
+            "real-farm/real-ui/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04@f9941": [
+            "real-farm/real-ui/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "b113ad3c-9956-5f2d-50d9-88fcb2584e63": [
+            "real-farm/ui-background",
+            "cc.ImageAsset",
+            1
+        ],
+        "b113ad3c-9956-5f2d-50d9-88fcb2584e63@6c48a": [
+            "real-farm/ui-background/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "b113ad3c-9956-5f2d-50d9-88fcb2584e63@f9941": [
+            "real-farm/ui-background/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "7d02273e-87e6-8cc4-ca66-cf207e2f90a8": [
+            "real-farm/ui-currency",
+            "cc.ImageAsset",
+            1
+        ],
+        "7d02273e-87e6-8cc4-ca66-cf207e2f90a8@6c48a": [
+            "real-farm/ui-currency/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "7d02273e-87e6-8cc4-ca66-cf207e2f90a8@f9941": [
+            "real-farm/ui-currency/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "8a8aa538-159e-26e9-d098-35cb7cf94873": [
+            "real-farm/ui-fertilizer-basic",
+            "cc.ImageAsset",
+            1
+        ],
+        "8a8aa538-159e-26e9-d098-35cb7cf94873@6c48a": [
+            "real-farm/ui-fertilizer-basic/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "8a8aa538-159e-26e9-d098-35cb7cf94873@f9941": [
+            "real-farm/ui-fertilizer-basic/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "9bbd40d8-b13c-7c4c-e95c-51416724f767": [
+            "real-farm/ui-fertilizer-quality",
+            "cc.ImageAsset",
+            1
+        ],
+        "9bbd40d8-b13c-7c4c-e95c-51416724f767@6c48a": [
+            "real-farm/ui-fertilizer-quality/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "9bbd40d8-b13c-7c4c-e95c-51416724f767@f9941": [
+            "real-farm/ui-fertilizer-quality/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "3a5e5169-fff3-550f-997e-45a2d4193561": [
+            "real-farm/ui-garden-preview",
+            "cc.ImageAsset",
+            1
+        ],
+        "3a5e5169-fff3-550f-997e-45a2d4193561@6c48a": [
+            "real-farm/ui-garden-preview/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "3a5e5169-fff3-550f-997e-45a2d4193561@f9941": [
+            "real-farm/ui-garden-preview/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "25f592d6-99b9-4eb4-83c0-82267145fc2e": [
+            "real-farm/ui-garden-sheet",
+            "cc.ImageAsset",
+            1
+        ],
+        "25f592d6-99b9-4eb4-83c0-82267145fc2e@6c48a": [
+            "real-farm/ui-garden-sheet/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "25f592d6-99b9-4eb4-83c0-82267145fc2e@f9941": [
+            "real-farm/ui-garden-sheet/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "16f544d3-bddb-1c55-fa6f-6e3bfd28b929": [
+            "real-farm/ui-icons",
+            "cc.ImageAsset",
+            1
+        ],
+        "16f544d3-bddb-1c55-fa6f-6e3bfd28b929@6c48a": [
+            "real-farm/ui-icons/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "16f544d3-bddb-1c55-fa6f-6e3bfd28b929@f9941": [
+            "real-farm/ui-icons/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "c0baa72a-ae6f-419c-4fb4-5016107c072e": [
+            "real-farm/ui-pack-selected",
+            "cc.ImageAsset",
+            1
+        ],
+        "c0baa72a-ae6f-419c-4fb4-5016107c072e@6c48a": [
+            "real-farm/ui-pack-selected/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "c0baa72a-ae6f-419c-4fb4-5016107c072e@f9941": [
+            "real-farm/ui-pack-selected/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "af34ac29-5e90-7512-a3ca-809e6b02f689": [
+            "real-farm/ui-pack",
+            "cc.ImageAsset",
+            1
+        ],
+        "af34ac29-5e90-7512-a3ca-809e6b02f689@6c48a": [
+            "real-farm/ui-pack/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "af34ac29-5e90-7512-a3ca-809e6b02f689@f9941": [
+            "real-farm/ui-pack/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0": [
+            "real-farm/ui-primary",
+            "cc.ImageAsset",
+            1
+        ],
+        "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0@6c48a": [
+            "real-farm/ui-primary/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0@f9941": [
+            "real-farm/ui-primary/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "1e1f5fbf-ac4d-3066-52de-2f516979be42": [
+            "real-farm/ui-real-shop-row",
+            "cc.ImageAsset",
+            1
+        ],
+        "1e1f5fbf-ac4d-3066-52de-2f516979be42@6c48a": [
+            "real-farm/ui-real-shop-row/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "1e1f5fbf-ac4d-3066-52de-2f516979be42@f9941": [
+            "real-farm/ui-real-shop-row/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ],
+        "cd0be302-ead1-cd16-b4da-f85002bd662f": [
+            "real-farm/ui-worktop",
+            "cc.ImageAsset",
+            1
+        ],
+        "cd0be302-ead1-cd16-b4da-f85002bd662f@6c48a": [
+            "real-farm/ui-worktop/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "cd0be302-ead1-cd16-b4da-f85002bd662f@f9941": [
+            "real-farm/ui-worktop/spriteFrame",
+            "cc.SpriteFrame",
+            1
+        ]
+    },
+    "scenes": {},
+    "packs": {
+        "0fdcca3a3": [
+            "04cd012f-f843-4e32-aef8-a587a87c99a8",
+            "04cd012f-f843-4e32-aef8-a587a87c99a8@6c48a",
+            "04cd012f-f843-4e32-aef8-a587a87c99a8@f9941",
+            "08611ce5-15ad-499e-8e79-75a3d3f177e1",
+            "08611ce5-15ad-499e-8e79-75a3d3f177e1@6c48a",
+            "08611ce5-15ad-499e-8e79-75a3d3f177e1@f9941",
+            "0a9b7497-da78-4069-863e-adc80dbe1c6e",
+            "0a9b7497-da78-4069-863e-adc80dbe1c6e@6c48a",
+            "0a9b7497-da78-4069-863e-adc80dbe1c6e@f9941",
+            "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94",
+            "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94@6c48a",
+            "0ae05be8-0239-4e4f-a3e2-244ed8e8ce94@f9941",
+            "0c7aa631-5c66-4e81-acc0-40b1826d9c96",
+            "0c7aa631-5c66-4e81-acc0-40b1826d9c96@6c48a",
+            "0c7aa631-5c66-4e81-acc0-40b1826d9c96@f9941",
+            "0c9c97b9-b115-b95e-0f94-6240879fafd8",
+            "0c9c97b9-b115-b95e-0f94-6240879fafd8@6c48a",
+            "0c9c97b9-b115-b95e-0f94-6240879fafd8@f9941",
+            "0f09283f-e838-43f8-6eab-841a19dbae00",
+            "0f09283f-e838-43f8-6eab-841a19dbae00@6c48a",
+            "0f09283f-e838-43f8-6eab-841a19dbae00@f9941",
+            "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a",
+            "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a@6c48a",
+            "1143bff3-0ad7-471c-bbd7-6aa9ed1fb18a@f9941",
+            "121d831f-c70c-4488-8781-b1b0f7e81c27",
+            "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8",
+            "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8@6c48a",
+            "15c4b251-9ac3-46f1-bc22-4dfb7631d2f8@f9941",
+            "16f544d3-bddb-1c55-fa6f-6e3bfd28b929",
+            "16f544d3-bddb-1c55-fa6f-6e3bfd28b929@6c48a",
+            "16f544d3-bddb-1c55-fa6f-6e3bfd28b929@f9941",
+            "1aaa9590-23f5-42a8-a478-ce379f683c41",
+            "1aaa9590-23f5-42a8-a478-ce379f683c41@6c48a",
+            "1aaa9590-23f5-42a8-a478-ce379f683c41@f9941",
+            "1b5f61c3-5503-423f-b36c-41a08d75e01c",
+            "1b5f61c3-5503-423f-b36c-41a08d75e01c@6c48a",
+            "1b5f61c3-5503-423f-b36c-41a08d75e01c@f9941",
+            "1c5b628d-6755-4e26-9caa-617d75fd05c2",
+            "1d01ee35-75d5-463c-9bed-89ff19de9f1e",
+            "1d01ee35-75d5-463c-9bed-89ff19de9f1e@6c48a",
+            "1d01ee35-75d5-463c-9bed-89ff19de9f1e@f9941",
+            "1e1f5fbf-ac4d-3066-52de-2f516979be42",
+            "1e1f5fbf-ac4d-3066-52de-2f516979be42@6c48a",
+            "1e1f5fbf-ac4d-3066-52de-2f516979be42@f9941",
+            "2027954f-3c56-4c43-8521-0ee04dabf007",
+            "2027954f-3c56-4c43-8521-0ee04dabf007@6c48a",
+            "2027954f-3c56-4c43-8521-0ee04dabf007@f9941",
+            "239c435a-e22a-4319-8df2-34ad051c5267",
+            "239c435a-e22a-4319-8df2-34ad051c5267@6c48a",
+            "239c435a-e22a-4319-8df2-34ad051c5267@f9941",
+            "23f1d882-6b2f-4978-a952-5a4cb49277a2",
+            "23f1d882-6b2f-4978-a952-5a4cb49277a2@6c48a",
+            "23f1d882-6b2f-4978-a952-5a4cb49277a2@f9941",
+            "24305906-489f-7f02-d755-2ef7a17c9f24",
+            "24305906-489f-7f02-d755-2ef7a17c9f24@6c48a",
+            "24305906-489f-7f02-d755-2ef7a17c9f24@f9941",
+            "256acbd0-cb54-4e78-857a-3d98726645ee",
+            "256acbd0-cb54-4e78-857a-3d98726645ee@6c48a",
+            "256acbd0-cb54-4e78-857a-3d98726645ee@f9941",
+            "25f592d6-99b9-4eb4-83c0-82267145fc2e",
+            "25f592d6-99b9-4eb4-83c0-82267145fc2e@6c48a",
+            "25f592d6-99b9-4eb4-83c0-82267145fc2e@f9941",
+            "2625236e-d910-4c9c-94b9-d1d3307670f3",
+            "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6",
+            "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6@6c48a",
+            "2ccb9a7b-be6c-4a88-a2e4-b9824e423ec6@f9941",
+            "2e3a46c8-5965-db73-5f9c-1c09215c6bc1",
+            "2e3a46c8-5965-db73-5f9c-1c09215c6bc1@6c48a",
+            "2e3a46c8-5965-db73-5f9c-1c09215c6bc1@f9941",
+            "2eb00b76-e038-55a8-4263-d10eb62a31b7",
+            "2eb00b76-e038-55a8-4263-d10eb62a31b7@6c48a",
+            "2eb00b76-e038-55a8-4263-d10eb62a31b7@f9941",
+            "2eb62d32-114b-4485-a2b9-c399dae58c55",
+            "2eb62d32-114b-4485-a2b9-c399dae58c55@6c48a",
+            "2eb62d32-114b-4485-a2b9-c399dae58c55@f9941",
+            "346d459a-8f1a-4707-a283-caccaed6b4b7",
+            "373f0fe4-c693-4312-a48d-41e3ef612cdf",
+            "373f0fe4-c693-4312-a48d-41e3ef612cdf@6c48a",
+            "373f0fe4-c693-4312-a48d-41e3ef612cdf@f9941",
+            "3a5e5169-fff3-550f-997e-45a2d4193561",
+            "3a5e5169-fff3-550f-997e-45a2d4193561@6c48a",
+            "3a5e5169-fff3-550f-997e-45a2d4193561@f9941",
+            "3cfc0811-31cc-f812-7c23-c5557543c2e1",
+            "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0",
+            "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0@6c48a",
+            "41e65ec7-9c32-2f32-2db5-4eda9b5d9cc0@f9941",
+            "48bbe185-5516-28ff-16d0-47a65ab35982",
+            "48bbe185-5516-28ff-16d0-47a65ab35982@6c48a",
+            "48bbe185-5516-28ff-16d0-47a65ab35982@f9941",
+            "48f66030-5ac8-e4e1-5bc1-b2ef789552b7",
+            "48f66030-5ac8-e4e1-5bc1-b2ef789552b7@6c48a",
+            "48f66030-5ac8-e4e1-5bc1-b2ef789552b7@f9941",
+            "51a00abf-1d74-8701-c739-4f1a04f28136",
+            "51a00abf-1d74-8701-c739-4f1a04f28136@6c48a",
+            "51a00abf-1d74-8701-c739-4f1a04f28136@f9941",
+            "528c4087-5b27-4f2a-8cd7-5599043e1342",
+            "528c4087-5b27-4f2a-8cd7-5599043e1342@6c48a",
+            "528c4087-5b27-4f2a-8cd7-5599043e1342@f9941",
+            "55f91ca4-bdc9-9900-54a1-34fe8326eaa4",
+            "55f91ca4-bdc9-9900-54a1-34fe8326eaa4@6c48a",
+            "55f91ca4-bdc9-9900-54a1-34fe8326eaa4@f9941",
+            "56fe4294-9717-fcea-f58f-0272c514281b",
+            "56fe4294-9717-fcea-f58f-0272c514281b@6c48a",
+            "56fe4294-9717-fcea-f58f-0272c514281b@f9941",
+            "583c6a76-909f-c123-bdbc-d0e991db04d5",
+            "583c6a76-909f-c123-bdbc-d0e991db04d5@6c48a",
+            "583c6a76-909f-c123-bdbc-d0e991db04d5@f9941",
+            "5b4f85da-f60c-49f6-e333-115d7c0cd2dd",
+            "5b4f85da-f60c-49f6-e333-115d7c0cd2dd@6c48a",
+            "5b4f85da-f60c-49f6-e333-115d7c0cd2dd@f9941",
+            "5b6c51b9-b99f-2140-b1ff-abfde4d6393b",
+            "5b98ea56-12d2-68fb-0007-227f73616979",
+            "5b98ea56-12d2-68fb-0007-227f73616979@6c48a",
+            "5b98ea56-12d2-68fb-0007-227f73616979@f9941",
+            "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04",
+            "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04@6c48a",
+            "5dac3df3-4cd4-a0ff-479f-b3c9cbb3ec04@f9941",
+            "5ee5b933-c765-4425-ad08-a5bafee23c3c",
+            "5ee5b933-c765-4425-ad08-a5bafee23c3c@6c48a",
+            "5ee5b933-c765-4425-ad08-a5bafee23c3c@f9941",
+            "63763577-2071-4d9a-a4f3-0b0f03813d53",
+            "63763577-2071-4d9a-a4f3-0b0f03813d53@6c48a",
+            "63763577-2071-4d9a-a4f3-0b0f03813d53@f9941",
+            "642c86ff-6294-4060-9812-d0e4225ae02b",
+            "642c86ff-6294-4060-9812-d0e4225ae02b@6c48a",
+            "642c86ff-6294-4060-9812-d0e4225ae02b@f9941",
+            "65826fc2-ca7c-1efa-cb49-23b6f9d8972e",
+            "65826fc2-ca7c-1efa-cb49-23b6f9d8972e@6c48a",
+            "65826fc2-ca7c-1efa-cb49-23b6f9d8972e@f9941",
+            "665a640c-3779-90dc-ee84-baaf783a3469",
+            "665a640c-3779-90dc-ee84-baaf783a3469@6c48a",
+            "665a640c-3779-90dc-ee84-baaf783a3469@f9941",
+            "66a6d343-b975-4001-8a84-d8a0a4da9d03",
+            "66a6d343-b975-4001-8a84-d8a0a4da9d03@6c48a",
+            "66a6d343-b975-4001-8a84-d8a0a4da9d03@f9941",
+            "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1",
+            "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1@6c48a",
+            "6a8b90b3-e99a-4ecb-949e-c4fd08a297e1@f9941",
+            "6bb9fd40-e929-4370-99ab-120ca4a26697",
+            "6bb9fd40-e929-4370-99ab-120ca4a26697@6c48a",
+            "6bb9fd40-e929-4370-99ab-120ca4a26697@f9941",
+            "7b09a865-484b-fadc-ba88-3956e2b516b1",
+            "7b09a865-484b-fadc-ba88-3956e2b516b1@6c48a",
+            "7b09a865-484b-fadc-ba88-3956e2b516b1@f9941",
+            "7d02273e-87e6-8cc4-ca66-cf207e2f90a8",
+            "7d02273e-87e6-8cc4-ca66-cf207e2f90a8@6c48a",
+            "7d02273e-87e6-8cc4-ca66-cf207e2f90a8@f9941",
+            "82470f19-df65-4f03-9406-35cc2c5d26be",
+            "82470f19-df65-4f03-9406-35cc2c5d26be@6c48a",
+            "82470f19-df65-4f03-9406-35cc2c5d26be@f9941",
+            "83c676b3-92e9-493d-88ef-46fe128d537b",
+            "85b92124-105c-466e-9281-0c54c7f1c393",
+            "85b92124-105c-466e-9281-0c54c7f1c393@6c48a",
+            "85b92124-105c-466e-9281-0c54c7f1c393@f9941",
+            "86c9e349-168b-af62-9fb1-efa76f9806d1",
+            "86c9e349-168b-af62-9fb1-efa76f9806d1@6c48a",
+            "86c9e349-168b-af62-9fb1-efa76f9806d1@f9941",
+            "8968c4a1-bc9d-4918-b220-954fdef31c6f",
+            "8968c4a1-bc9d-4918-b220-954fdef31c6f@6c48a",
+            "8968c4a1-bc9d-4918-b220-954fdef31c6f@f9941",
+            "8a8aa538-159e-26e9-d098-35cb7cf94873",
+            "8a8aa538-159e-26e9-d098-35cb7cf94873@6c48a",
+            "8a8aa538-159e-26e9-d098-35cb7cf94873@f9941",
+            "8c7c85d6-8685-41a9-94c5-9d0184a4f54c",
+            "8c7c85d6-8685-41a9-94c5-9d0184a4f54c@6c48a",
+            "8cc3fe22-a9aa-026d-1be8-f76c06df71ab",
+            "8cc3fe22-a9aa-026d-1be8-f76c06df71ab@6c48a",
+            "8cc3fe22-a9aa-026d-1be8-f76c06df71ab@f9941",
+            "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c",
+            "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c@6c48a",
+            "8d4de2e9-4752-0763-9b3e-e7cb7eadf14c@f9941",
+            "8eef7c1e-7aa4-4be2-9d0e-ab6807c52b2d",
+            "95e212ba-b210-5d13-a65d-bce8c1efdf97",
+            "95e212ba-b210-5d13-a65d-bce8c1efdf97@6c48a",
+            "95e212ba-b210-5d13-a65d-bce8c1efdf97@f9941",
+            "9602404e-6f65-4ce2-81bb-b135cd37ffb3",
+            "9b78a719-d64a-2f01-1434-487bb3454e1a",
+            "9b78a719-d64a-2f01-1434-487bb3454e1a@6c48a",
+            "9b78a719-d64a-2f01-1434-487bb3454e1a@f9941",
+            "9bbd40d8-b13c-7c4c-e95c-51416724f767",
+            "9bbd40d8-b13c-7c4c-e95c-51416724f767@6c48a",
+            "9bbd40d8-b13c-7c4c-e95c-51416724f767@f9941",
+            "9d5f1218-1af6-4792-8085-f702b76cad5a",
+            "9d5f1218-1af6-4792-8085-f702b76cad5a@6c48a",
+            "9d5f1218-1af6-4792-8085-f702b76cad5a@f9941",
+            "9e62f725-1655-4b42-9f7d-8963992a56f8",
+            "9e62f725-1655-4b42-9f7d-8963992a56f8@6c48a",
+            "9e62f725-1655-4b42-9f7d-8963992a56f8@f9941",
+            "a24c69db-e28c-4f8c-a319-e7c5c831500c",
+            "a24c69db-e28c-4f8c-a319-e7c5c831500c@6c48a",
+            "a24c69db-e28c-4f8c-a319-e7c5c831500c@f9941",
+            "a561dbfd-e140-446c-848e-a393e189d388",
+            "a561dbfd-e140-446c-848e-a393e189d388@6c48a",
+            "a561dbfd-e140-446c-848e-a393e189d388@f9941",
+            "a6662002-1171-ef2b-f09a-2a19cba1571b",
+            "a6662002-1171-ef2b-f09a-2a19cba1571b@6c48a",
+            "a6662002-1171-ef2b-f09a-2a19cba1571b@f9941",
+            "a7eae76c-ca66-bb95-fcda-79cf2f919f34",
+            "a7eae76c-ca66-bb95-fcda-79cf2f919f34@6c48a",
+            "a7eae76c-ca66-bb95-fcda-79cf2f919f34@f9941",
+            "a9265748-0cb3-4214-9edf-bd75da3b4577",
+            "a9265748-0cb3-4214-9edf-bd75da3b4577@6c48a",
+            "a9265748-0cb3-4214-9edf-bd75da3b4577@f9941",
+            "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76",
+            "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76@6c48a",
+            "aa5d1621-5629-4ef1-8a06-b72bb2cd3a76@f9941",
+            "aacda3ad-0e1b-4e5e-9489-9158303748ad",
+            "aacda3ad-0e1b-4e5e-9489-9158303748ad@6c48a",
+            "aacda3ad-0e1b-4e5e-9489-9158303748ad@f9941",
+            "ab631e80-15da-bd71-3284-0e257889ba45",
+            "ab631e80-15da-bd71-3284-0e257889ba45@6c48a",
+            "ab631e80-15da-bd71-3284-0e257889ba45@f9941",
+            "ab6adf7e-cd14-006c-21d3-828f1a22f351",
+            "ab6adf7e-cd14-006c-21d3-828f1a22f351@6c48a",
+            "ab6adf7e-cd14-006c-21d3-828f1a22f351@f9941",
+            "af34ac29-5e90-7512-a3ca-809e6b02f689",
+            "af34ac29-5e90-7512-a3ca-809e6b02f689@6c48a",
+            "af34ac29-5e90-7512-a3ca-809e6b02f689@f9941",
+            "b041d85e-0afb-4b87-b8ac-7fed101fdf0d",
+            "b041d85e-0afb-4b87-b8ac-7fed101fdf0d@6c48a",
+            "b041d85e-0afb-4b87-b8ac-7fed101fdf0d@f9941",
+            "b113ad3c-9956-5f2d-50d9-88fcb2584e63",
+            "b113ad3c-9956-5f2d-50d9-88fcb2584e63@6c48a",
+            "b113ad3c-9956-5f2d-50d9-88fcb2584e63@f9941",
+            "b3afa1f3-feb7-ab0a-02c8-a5123f527b13",
+            "b3afa1f3-feb7-ab0a-02c8-a5123f527b13@6c48a",
+            "b3afa1f3-feb7-ab0a-02c8-a5123f527b13@f9941",
+            "b7543edd-ed9a-48b1-9534-07d31eb97e0d",
+            "b7543edd-ed9a-48b1-9534-07d31eb97e0d@6c48a",
+            "b7543edd-ed9a-48b1-9534-07d31eb97e0d@f9941",
+            "bb555a3e-408f-46f8-aded-f8dbb6ccbe27",
+            "bb555a3e-408f-46f8-aded-f8dbb6ccbe27@6c48a",
+            "bb555a3e-408f-46f8-aded-f8dbb6ccbe27@f9941",
+            "bd6a3341-02c6-47e7-bec9-3ecee3a44504",
+            "bd6a3341-02c6-47e7-bec9-3ecee3a44504@6c48a",
+            "bd6a3341-02c6-47e7-bec9-3ecee3a44504@f9941",
+            "c0baa72a-ae6f-419c-4fb4-5016107c072e",
+            "c0baa72a-ae6f-419c-4fb4-5016107c072e@6c48a",
+            "c0baa72a-ae6f-419c-4fb4-5016107c072e@f9941",
+            "c1c17367-0a94-4bc4-ae4f-3f1a0df60b72",
+            "c1ea4452-3243-8914-b40f-c5fecc03a4ed",
+            "c1ea4452-3243-8914-b40f-c5fecc03a4ed@6c48a",
+            "c1ea4452-3243-8914-b40f-c5fecc03a4ed@f9941",
+            "c56bfd6d-3a9a-23f4-6e75-4f5c73726212",
+            "c56bfd6d-3a9a-23f4-6e75-4f5c73726212@6c48a",
+            "c56bfd6d-3a9a-23f4-6e75-4f5c73726212@f9941",
+            "c7022f46-3153-f6de-714a-4d22ec4471b9",
+            "c7022f46-3153-f6de-714a-4d22ec4471b9@6c48a",
+            "c7022f46-3153-f6de-714a-4d22ec4471b9@f9941",
+            "c8dd4b02-d12a-2bc9-c14d-5f6117f72772",
+            "c8dd4b02-d12a-2bc9-c14d-5f6117f72772@6c48a",
+            "c8dd4b02-d12a-2bc9-c14d-5f6117f72772@f9941",
+            "ca885a80-3fb0-3bde-262a-091e77f3a3be",
+            "ca885a80-3fb0-3bde-262a-091e77f3a3be@6c48a",
+            "ca885a80-3fb0-3bde-262a-091e77f3a3be@f9941",
+            "cc2242d4-fbb2-4aa3-9aae-220d15161dc2",
+            "cd0be302-ead1-cd16-b4da-f85002bd662f",
+            "cd0be302-ead1-cd16-b4da-f85002bd662f@6c48a",
+            "cd0be302-ead1-cd16-b4da-f85002bd662f@f9941",
+            "d4a1b8db-950e-0f29-4489-563ac694adf8",
+            "d4a1b8db-950e-0f29-4489-563ac694adf8@6c48a",
+            "d4a1b8db-950e-0f29-4489-563ac694adf8@f9941",
+            "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0",
+            "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0@6c48a",
+            "d8e88189-ce2b-32c7-1f5c-6a44c9a9c7d0@f9941",
+            "da213366-4288-f210-ea46-352d0574369d",
+            "da213366-4288-f210-ea46-352d0574369d@6c48a",
+            "da213366-4288-f210-ea46-352d0574369d@f9941",
+            "daf3370a-08b4-e107-da65-8f3b050b0061",
+            "daf3370a-08b4-e107-da65-8f3b050b0061@6c48a",
+            "daf3370a-08b4-e107-da65-8f3b050b0061@f9941",
+            "dbaa205f-8bae-4044-ae68-f746db1aea4c",
+            "dbaa205f-8bae-4044-ae68-f746db1aea4c@6c48a",
+            "dbaa205f-8bae-4044-ae68-f746db1aea4c@f9941",
+            "dcee4f1a-550d-4e0d-8e87-1cf48649880a",
+            "df5561a4-7e64-47cf-d622-99e4e55ea285",
+            "df5561a4-7e64-47cf-d622-99e4e55ea285@6c48a",
+            "df5561a4-7e64-47cf-d622-99e4e55ea285@f9941",
+            "df7dabfd-4657-45bc-9d60-36ec61d8f551",
+            "df7dabfd-4657-45bc-9d60-36ec61d8f551@6c48a",
+            "df7dabfd-4657-45bc-9d60-36ec61d8f551@f9941",
+            "e062063f-a502-4fd2-a606-d4434b2865d3",
+            "e062063f-a502-4fd2-a606-d4434b2865d3@6c48a",
+            "e062063f-a502-4fd2-a606-d4434b2865d3@f9941",
+            "e1f44a2e-8b9f-4792-925b-3863f889d12d",
+            "e1f44a2e-8b9f-4792-925b-3863f889d12d@6c48a",
+            "e1f44a2e-8b9f-4792-925b-3863f889d12d@f9941",
+            "e552a4f3-e24d-49c7-b4dd-bcca4a05d4de",
+            "e632d754-9667-4995-b280-e8a1ab77c9da",
+            "e632d754-9667-4995-b280-e8a1ab77c9da@6c48a",
+            "e632d754-9667-4995-b280-e8a1ab77c9da@f9941",
+            "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4",
+            "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4@6c48a",
+            "ed4b2ca3-1543-48bc-b6e2-2744c97b39d4@f9941",
+            "ee8f88aa-8086-4299-a8c9-b1b5c8d616f2",
+            "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a",
+            "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a@6c48a",
+            "f9821e78-8c05-ecba-5dfc-2941eb8a0f4a@f9941",
+            "faf87d49-424d-4f1d-9228-d789eebafd20",
+            "faf87d49-424d-4f1d-9228-d789eebafd20@6c48a",
+            "faf87d49-424d-4f1d-9228-d789eebafd20@f9941",
+            "fc5945c3-ff60-44fe-95c0-761932d6a929",
+            "fcfbbc47-50ee-39ec-1f77-38d10ace7138",
+            "fcfbbc47-50ee-39ec-1f77-38d10ace7138@6c48a",
+            "fcfbbc47-50ee-39ec-1f77-38d10ace7138@f9941"
+        ]
+    },
+    "versions": {
+        "import": [],
+        "native": []
+    },
+    "redirect": [],
+    "debug": true,
+    "extensionMap": {},
+    "hasPreloadScript": true,
+    "dependencyRelationships": {}
+}
