@@ -124,7 +124,7 @@ async function startPreview(){
     function visit(n,p){if(!n.activeInHierarchy)return;const l=n.getComponent(cc.Label);if(l)items.push({path:p,text:l.string,size:l.fontSize,x:n.position.x,y:n.position.y,node:n,label:l});const counts=new Map();for(const child of n.children){const seq=counts.get(child.name)||0;counts.set(child.name,seq+1);visit(child,p+'/'+child.name+':'+seq);}}
     visit(scope,scope.name);return items;
   }
-  const preferences=JSON.parse(localStorage.getItem('farm.ui.preview.edits.v1')||'{}');
+  let preferences={};try{preferences=JSON.parse(localStorage.getItem('farm.ui.preview.edits.v1')||'{}')||{};}catch{}
   const panelKeys=new WeakMap();
   const screenKey=()=>{
     if(!s.realMode)return 'game:'+(s.modal||'hud');
@@ -132,7 +132,7 @@ async function startPreview(){
     if(!panelKeys.has(panel))panelKeys.set(panel,'real:'+panel.name+':'+(inspect().find(row=>row.text&&row.text!=='×')?.text||''));
     return panelKeys.get(panel);
   };
-  function apply(row,v){if(v.text!==undefined)row.label.string=v.text;if(v.size!==undefined)row.label.fontSize=v.size;if(v.x!==undefined||v.y!==undefined)row.node.setPosition(v.x??row.node.position.x,v.y??row.node.position.y,row.node.position.z);}
+  function apply(row,v){if(v.text!==undefined&&row.label.string!==v.text)row.label.string=v.text;if(v.size!==undefined&&row.label.fontSize!==v.size)row.label.fontSize=v.size;if((v.x!==undefined&&v.x!==row.node.position.x)||(v.y!==undefined&&v.y!==row.node.position.y))row.node.setPosition(v.x??row.node.position.x,v.y??row.node.position.y,row.node.position.z);}
   function edit(path,change){const key=screenKey();const row=inspect().find(r=>r.path===path);if(!row)throw Error('请重新读取当前界面');const group=preferences[key]||={};group[path]={...group[path],...change};apply(row,change);localStorage.setItem('farm.ui.preview.edits.v1',JSON.stringify(preferences));}
   const restore=()=>{if(!Object.keys(preferences).length)return;const group=preferences[screenKey()];if(group)for(const row of inspect())if(group[row.path])apply(row,group[row.path]);};
   s.render();window.farmPreview={go,edit,restore,list:()=>Object.entries(actions).map(([id,[title]])=>({id,title,real:realIds.includes(id)})),inspect:()=>inspect().map(({node,label,...row})=>row),preferences,reset:()=>{localStorage.removeItem('farm.ui.preview.edits.v1');location.reload();}};
