@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://play.staging.xiaoman-farm.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>小满农场 · Cocos 界面预览</title>
+<style>html,body,iframe{border:0;width:100%;height:100%;margin:0}body{background:#18231d;color:#fff8e5;font:16px system-ui}iframe{display:block}#loading{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#18231d}#loading[hidden],a[hidden]{display:none}a{color:#ffe8a8}</style>
+</head>
+<body><iframe id="workbench" title="小满农场界面工作台" allow="autoplay; fullscreen"></iframe>
+<div id="loading" role="status">正在打开农场预览…<a id="direct" hidden>直接打开预览</a></div>
+<script>
+const address=new URL('__COMPANY_PREVIEW_URL__'), frame=document.getElementById('workbench'), loading=document.getElementById('loading'), direct=document.getElementById('direct');
+const route=()=>location.hash.slice(1)||'game';
+address.hash=route();direct.href=address.href;
+addEventListener('message',event=>{
+ if(event.origin!==address.origin||event.source!==frame.contentWindow)return;
+ if(event.data?.previewConnected){
+  loading.hidden=true;
+  let oldEdits;try{oldEdits=localStorage.getItem('farm.ui.preview.edits.v1');}catch{}
+  frame.contentWindow.postMessage({previewRoute:route(),oldEdits},address.origin);
+ }
+ const next=event.data?.previewRoute;
+ if(typeof next==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(next)&&next!==route())history.replaceState(null,'','#'+next);
+});
+addEventListener('hashchange',()=>frame.contentWindow.postMessage({previewRoute:route()},address.origin));
+setTimeout(()=>{direct.hidden=false;},9000);
+frame.src=address.href;
+</script></body></html>

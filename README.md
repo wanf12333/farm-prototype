@@ -10,6 +10,8 @@ Pages 发布成功后访问：https://wanf12333.github.io/farm-prototype/
 
 [小满农场 Cocos 界面工作台](https://wanf12333.github.io/farm-prototype/cocos/) 可切换游戏农场、真实农场和小程序页面，使用浏览器本地演示数据。
 
+公司预览可直接打开[游戏农场](https://xiaoman-farm.com/prototype/cocos/)、[真实农场](https://xiaoman-farm.com/prototype/cocos/#real)或[认养套餐](https://xiaoman-farm.com/prototype/cocos/#mpAdopt)。直接打开小程序页面时按需加载。
+
 ## 文件与使用
 
 - `site/index.html`：页面入口。
