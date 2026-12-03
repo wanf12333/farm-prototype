@@ -1,14 +1,15 @@
 'use strict';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function startPreview(){
-  let scene;
   const cc=await System.import('cc');
-  for(let i=0;i<400&&!scene;i++){
-    const t=cc.js.getClassByName('CoinFarmScene');
-    const active=t&&cc.director.getScene()?.getComponentInChildren(t);
-    if(active?.startupComplete&&active.gardener)scene=active;else await delay(150);
+  // The engine owns loading, asset retries and their on-screen feedback.
+  // GitHub Pages may still be downloading the scene on a cold visit.
+  while(true){
+    const type=cc.js.getClassByName('CoinFarmScene');
+    const active=type&&cc.director.getScene()?.getComponentInChildren(type);
+    if(active?.startupComplete&&!active.loadingLayer)break;
+    await delay(250);
   }
-  if(!scene)throw Error('温室场景未加载完成，请刷新网页');
   const {qa,s,remote,farmApi,perform,CROPS,daily,achievements,atlas,rewards}=await makePreview();
   const empty=async()=>({items:[],nextCursor:null});
   const inventory=remote.inventory.items;
