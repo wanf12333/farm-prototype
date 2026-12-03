@@ -15,6 +15,10 @@ const types = {
 async function prepare(file) {
   let bytes = await fs.readFile(path.join(source, file));
   let ext = path.extname(file);
+  if (file === 'game/index.html') {
+    const register = "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('./quick-assets.js', {scope:'./'}).catch(function(){});</script>";
+    bytes = Buffer.from(bytes.toString('utf8').replace('<title>', register+'<title>'));
+  }
   if (['.png','.jpg'].includes(ext) && bytes.length >= 10000) {
     const image = sharp(bytes);
     const meta = await image.metadata();
@@ -46,7 +50,7 @@ async function packagePreview(output, url) {
     throw Error('Expected a versioned URL under the company preview origin.');
   }
   await fs.mkdir(output); // Never overwrite a previous release.
-  const objects = path.join(output, 'objects'), files = {};
+  const objects = path.join(output, 'objects'), files = {}, smallAssets = {};
   async function visit(relative) {
     for (const item of await fs.readdir(path.join(source,relative),{withFileTypes:true})) {
       const file = path.posix.join(relative,item.name);
@@ -57,9 +61,19 @@ async function packagePreview(output, url) {
       await fs.mkdir(path.dirname(target),{recursive:true});
       await fs.writeFile(target,bytes);
       files[file] = headers;
+      if (file.startsWith('game/') && /\.(bin|png|jpg|json|wav)$/.test(file) && bytes.length <= 45000) {
+        const data = headers['Content-Encoding'] ? zlib.brotliDecompressSync(bytes) : bytes;
+        smallAssets[file.slice(5)] = [headers['Content-Type'],data.toString('base64')];
+      }
     }
   }
   await visit('');
+  // One optional worker transfer replaces dozens of round trips. Browsers without
+  // service workers continue to load each original asset from its normal URL.
+  const workerSource = 'const assets='+JSON.stringify(smallAssets)+';\n'+await fs.readFile(path.join(__dirname,'preview-small-assets.js'),'utf8');
+  const workerBytes = zlib.brotliCompressSync(workerSource,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9}});
+  await fs.writeFile(path.join(objects,'game/quick-assets.js'),workerBytes);
+  files['game/quick-assets.js'] = {'Content-Type':'application/javascript','Content-Encoding':'br','Cache-Control':'public, max-age=31536000, immutable'};
   const relay = await fs.readFile(path.join(__dirname,'company-workbench.html'),'utf8');
   await fs.writeFile(path.join(output,'index.html'),relay.replace('__COMPANY_PREVIEW_URL__',entry.href));
   await fs.writeFile(path.join(output,'headers.json'),JSON.stringify(files,null,2));
