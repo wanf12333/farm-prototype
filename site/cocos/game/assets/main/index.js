@@ -1,10 +1,11 @@
 System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './FarmApi.ts'], function (exports) {
-  var _extends, _asyncToGenerator, _regeneratorRuntime, cclegacy, gameReplayWire_SESSION_REPLAY_VERSION, gameReplayWire_ADOPTION_FARM_SESSION_REPLAY_ASSET_VERSION, gameReplayWire_SESSION_REPLAY_MAX_BYTES;
+  var _extends, _asyncToGenerator, _regeneratorRuntime, _createForOfIteratorHelperLoose, cclegacy, gameReplayWire_SESSION_REPLAY_VERSION, gameReplayWire_ADOPTION_FARM_SESSION_REPLAY_ASSET_VERSION, gameReplayWire_SESSION_REPLAY_MAX_BYTES;
   return {
     setters: [function (module) {
       _extends = module.extends;
       _asyncToGenerator = module.asyncToGenerator;
       _regeneratorRuntime = module.regeneratorRuntime;
+      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
     }, function (module) {
       cclegacy = module.cclegacy;
     }, function (module) {
@@ -21,6 +22,7 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
       var MAX_PENDING = 3;
       var MAX_ATTEMPTS = 3;
       var RETRY_WINDOW_MS = 15 * 60000;
+      var JOURNEY_WINDOW_MS = 24 * 60 * 60000;
       function readReplayPackageMetadata(wx) {
         try {
           var _wx$getAccountInfoSyn;
@@ -50,7 +52,29 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
           autoUploadEnabled: row.autoUploadEnabled
         }, row.interactionEvents === true ? {
           interactionEvents: true
+        } : {}, row.miniProgramTargets === true ? {
+          miniProgramTargets: true
+        } : {}, row.journeyEvents === true ? {
+          journeyEvents: true
         } : {});
+      }
+
+      // 旧服务严格校验点击、HUD 和弹窗按钮的枚举。保留位置和时序，按本次投递策略降级。
+      function useLegacyTargets(replay) {
+        var downgrade = function downgrade(controls) {
+          for (var _iterator = _createForOfIteratorHelperLoose(controls != null ? controls : []), _step; !(_step = _iterator()).done;) {
+            var control = _step.value;
+            if (control.id === 'miniprogram') control.id = 'other';
+          }
+        };
+        downgrade(replay.hud);
+        for (var _iterator2 = _createForOfIteratorHelperLoose(replay.events), _step2; !(_step2 = _iterator2()).done;) {
+          var _event$card;
+          var event = _step2.value;
+          if (event.type === 'tap' && event.target === 'miniprogram') event.target = 'other';
+          if (event.type === 'hud-state') downgrade(event.hud);
+          if (event.type === 'modal-open') downgrade((_event$card = event.card) == null ? void 0 : _event$card.actions);
+        }
       }
 
       /** 一次只同步一个许可请求。状态在任何异步等待后都要重新核对当前账号和前台代次。 */
@@ -59,11 +83,18 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
           this.scope = '';
           this.revision = 0;
           this.foreground = true;
+          this.firstPolicy = true;
           this.disposed = false;
           this.consent = void 0;
           this.active = false;
           this.autoUpload = false;
           this.interactionEvents = false;
+          this.miniProgramTargets = false;
+          this.journeyEvents = false;
+          this.nextJourney = null;
+          this.randomPending = false;
+          this.visit = null;
+          this.nextLink = void 0;
           this.refreshing = false;
           this.refreshAgain = false;
           this.pending = [];
@@ -113,7 +144,8 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
         };
         _proto.reconcile = /*#__PURE__*/function () {
           var _reconcile = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(scope, current) {
-            var privacy, granted, method, response, policy;
+            var _this$deps$coldReturn, _this$deps;
+            var privacy, granted, method, response, policy, coldId, _iterator3, _step3, payload;
             return _regeneratorRuntime().wrap(function _callee$(_context) {
               while (1) switch (_context.prev = _context.next) {
                 case 0:
@@ -143,24 +175,49 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
                   return _context.abrupt("return");
                 case 13:
                   policy = readReplayPolicy(response);
+                  coldId = this.firstPolicy ? (_this$deps$coldReturn = (_this$deps = this.deps).coldReturn) == null ? void 0 : _this$deps$coldReturn.call(_this$deps, granted && (policy == null ? void 0 : policy.autoUploadEnabled) === true && policy.journeyEvents === true && policy.interactionEvents === true) : undefined;
+                  this.firstPolicy = false;
                   this.consent = policy ? granted : undefined;
                   if (!(!granted || !(policy != null && policy.captureEnabled))) {
-                    _context.next = 18;
+                    _context.next = 20;
                     break;
                   }
                   // 失败暂存同身份回放；已收到有效关闭策略时立即清空。
                   if (policy || !granted) this.clearPending();
                   return _context.abrupt("return");
-                case 18:
+                case 20:
                   if (!policy.autoUploadEnabled) this.clearPending();
                   if (!policy.interactionEvents) {
                     this.pending = this.pending.filter(function (item) {
-                      return item.payload.replay.startedAt === undefined;
+                      return 'replay' in item.payload && item.payload.replay.startedAt === undefined;
                     });
                   }
+                  this.journeyEvents = policy.journeyEvents === true && policy.interactionEvents === true && policy.autoUploadEnabled;
+                  if (!this.journeyEvents) {
+                    this.clearJourney();
+                    this.pending = this.pending.filter(function (item) {
+                      return 'replay' in item.payload;
+                    });
+                    for (_iterator3 = _createForOfIteratorHelperLoose(this.pending); !(_step3 = _iterator3()).done;) {
+                      payload = _step3.value.payload;
+                      if ('replay' in payload) {
+                        delete payload.journeyId;
+                        delete payload.journeyPhase;
+                      }
+                    }
+                  }
+                  if (coldId && this.journeyEvents) {
+                    this.nextLink = {
+                      journeyId: coldId,
+                      journeyPhase: 'returned'
+                    };
+                    this.journeyEvent(coldId, 'game-return');
+                  }
+                  this.miniProgramTargets = policy.miniProgramTargets === true;
                   this.apply(true, policy.autoUploadEnabled, policy.interactionEvents);
+                  if (this.journeyEvents) this.prepareJourney();
                   if (policy.autoUploadEnabled) void this.flush();
-                case 22:
+                case 29:
                 case "end":
                   return _context.stop();
               }
@@ -172,6 +229,8 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
           return reconcile;
         }();
         _proto.background = function background() {
+          this.firstPolicy = false;
+          this.nextLink = undefined;
           this.foreground = false;
           this.revision++;
           this.consent = undefined;
@@ -186,41 +245,122 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
         _proto.scopeChanged = function scopeChanged() {
           if (this.deps.scope() !== this.scope) this.refresh();
         };
-        _proto.complete = function complete(replay) {
+        _proto.clearJourney = function clearJourney() {
+          this.visit = null;
+          this.nextLink = undefined;
+          this.nextJourney = null;
+        };
+        _proto.prepareJourney = function prepareJourney() {
           var _this2 = this;
+          if (this.nextJourney || this.randomPending) return;
+          var scope = this.scope;
+          this.randomPending = true;
+          void this.deps.newId().then(function (id) {
+            if (_this2.scope === scope && _this2.journeyEvents && _this2.autoUpload) _this2.nextJourney = id;
+          })["catch"](function () {})["finally"](function () {
+            _this2.randomPending = false;
+          });
+        };
+        _proto.beginJourney = function beginJourney(page, checkpoint, entry) {
+          var _this$nextLink;
+          var id = this.nextJourney;
+          if (!id || !this.journeyEvents || !this.autoUpload || !this.current(this.revision, this.scope)) return;
+          this.nextJourney = null;
+          this.prepareJourney();
+          if (((_this$nextLink = this.nextLink) == null ? void 0 : _this$nextLink.journeyPhase) === 'returned') checkpoint();
+          this.visit = {
+            id: id,
+            page: page,
+            entry: entry,
+            started: this.deps.now()
+          };
+          this.nextLink = {
+            journeyId: id,
+            journeyPhase: 'outbound'
+          };
+          // 只有本次点击正在录制的片段属于出口，不能把后续无关操作补成出口。
+          checkpoint();
+          this.nextLink = undefined;
+          this.journeyEvent(id, 'game-leave', page, entry);
+          return id;
+        };
+        _proto.failJourney = function failJourney(id) {
+          var _this$visit;
+          if (((_this$visit = this.visit) == null ? void 0 : _this$visit.id) !== id || this.scope !== this.deps.scope()) return;
+          this.journeyEvent(id, 'game-failed', this.visit.page);
+          this.visit = null;
+        };
+        _proto.returnedFromMiniProgram = function returnedFromMiniProgram(fromMini, echo, backScene) {
+          var visit = this.visit;
+          if (!visit) return;
+          var matched = fromMini && (echo === visit.id || echo === undefined && backScene);
+          if (matched && this.scope === this.deps.scope() && this.deps.now() - visit.started < JOURNEY_WINDOW_MS) {
+            this.nextLink = {
+              journeyId: visit.id,
+              journeyPhase: 'returned'
+            };
+            this.journeyEvent(visit.id, 'game-return');
+          }
+          this.visit = null;
+        };
+        _proto.journeyEvent = function journeyEvent(id, type, page, entry) {
+          if (this.pending.length >= MAX_PENDING + 6) return;
+          var payload = _extends({
+            journeyId: id,
+            eventId: id + '-' + type,
+            occurredAt: new Date(this.deps.now()).toISOString(),
+            type: type
+          }, type !== 'game-return' ? {
+            page: page
+          } : {}, type === 'game-leave' && entry ? {
+            entry: entry
+          } : {});
+          this.pending.push({
+            payload: payload,
+            attempts: 0,
+            expires: this.deps.now() + JOURNEY_WINDOW_MS
+          });
+          void this.flush();
+        };
+        _proto.complete = function complete(replay) {
+          var _this3 = this;
           var scope = this.scope,
             revision = this.revision;
           if (!this.autoUpload || !this.current(revision, scope) || this.preparing.size >= MAX_PENDING) return;
+          var link = replay.startedAt ? this.nextLink : undefined;
+          this.nextLink = undefined;
           var preparation = Symbol(),
-            expires = this.deps.now() + RETRY_WINDOW_MS;
+            expires = this.deps.now() + (link ? JOURNEY_WINDOW_MS : RETRY_WINDOW_MS);
           this.preparing.add(preparation);
           void this.deps.newId().then(function (sessionId) {
             // 已完成的认养片段可在后台生成 ID，等前台重新检查许可后发送。
-            if (!sessionId || !_this2.preparing.has(preparation) || scope !== _this2.deps.scope() || _this2.deps.now() >= expires || replay.scene === 'coin-farm' && !replay.startedAt && (!_this2.current(revision, scope) || !_this2.autoUpload)) return;
+            if (!sessionId || !_this3.preparing.has(preparation) || scope !== _this3.deps.scope() || _this3.deps.now() >= expires || replay.scene === 'coin-farm' && !replay.startedAt && (!_this3.current(revision, scope) || !_this3.autoUpload)) return;
             var assetVersion = replay.scene === 'adoption-farm' ? gameReplayWire_ADOPTION_FARM_SESSION_REPLAY_ASSET_VERSION : 'coin-farm-v1';
             var payload = _extends({
               sessionId: sessionId,
-              gameVersion: _this2.deps.gameVersion
-            }, _this2.deps.packageMetadata, {
+              gameVersion: _this3.deps.gameVersion
+            }, _this3.deps.packageMetadata, {
               assetVersion: assetVersion,
               replay: replay
-            });
+            }, link);
             // DTO 字段、枚举与构建版本均为 ASCII，因此序列化长度等于 UTF-8 字节数。
-            if (JSON.stringify(payload).length > gameReplayWire_SESSION_REPLAY_MAX_BYTES || _this2.pending.length >= MAX_PENDING) return;
-            _this2.pending.push({
+            if (JSON.stringify(payload).length > gameReplayWire_SESSION_REPLAY_MAX_BYTES || _this3.pending.filter(function (item) {
+              return 'replay' in item.payload;
+            }).length >= MAX_PENDING) return;
+            _this3.pending.push({
               payload: payload,
               attempts: 0,
               expires: expires
             });
-            void _this2.flush();
+            void _this3.flush();
           })["catch"](function () {/* 随机源异常时丢弃回放。 */})["finally"](function () {
-            _this2.preparing["delete"](preparation);
+            _this3.preparing["delete"](preparation);
           });
         };
         _proto.flush = /*#__PURE__*/function () {
           var _flush = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2() {
-            var _this3 = this;
-            var scope, revision, current, item, response;
+            var _this4 = this;
+            var scope, revision, current, item, canvas, response;
             return _regeneratorRuntime().wrap(function _callee2$(_context2) {
               while (1) switch (_context2.prev = _context2.next) {
                 case 0:
@@ -232,71 +372,77 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
                 case 2:
                   scope = this.scope, revision = this.revision;
                   current = function current() {
-                    return _this3.current(revision, scope) && _this3.autoUpload;
+                    return _this4.current(revision, scope) && _this4.autoUpload;
                   };
                   this.sending = true;
                   _context2.prev = 5;
                 case 6:
                   if (!(current() && this.pending.length)) {
-                    _context2.next = 34;
+                    _context2.next = 37;
                     break;
                   }
                   item = this.pending[0];
-                  if (!(item.payload.replay.startedAt && !this.interactionEvents || item.expires <= this.deps.now() || item.attempts >= MAX_ATTEMPTS)) {
-                    _context2.next = 11;
+                  canvas = 'replay' in item.payload ? item.payload : null;
+                  if (!(canvas != null && canvas.replay.startedAt && !this.interactionEvents || !canvas && !this.journeyEvents || item.expires <= this.deps.now() || item.attempts >= MAX_ATTEMPTS)) {
+                    _context2.next = 12;
                     break;
                   }
                   this.pending.shift();
                   return _context2.abrupt("continue", 6);
-                case 11:
+                case 12:
+                  if (canvas && !this.miniProgramTargets) useLegacyTargets(canvas.replay);
+                  if (canvas && !this.journeyEvents) {
+                    delete canvas.journeyId;
+                    delete canvas.journeyPhase;
+                  }
                   item.attempts++;
                   response = void 0;
-                  _context2.prev = 13;
-                  _context2.next = 16;
+                  _context2.prev = 16;
+                  _context2.next = 19;
                   return this.deps.request(scope, 'POST', item.payload, current);
-                case 16:
-                  response = _context2.sent;
-                  _context2.next = 22;
-                  break;
                 case 19:
-                  _context2.prev = 19;
-                  _context2.t0 = _context2["catch"](13);
-                  return _context2.abrupt("break", 34);
+                  response = _context2.sent;
+                  _context2.next = 25;
+                  break;
                 case 22:
+                  _context2.prev = 22;
+                  _context2.t0 = _context2["catch"](16);
+                  return _context2.abrupt("break", 37);
+                case 25:
                   if (current()) {
-                    _context2.next = 24;
+                    _context2.next = 27;
                     break;
                   }
-                  return _context2.abrupt("break", 34);
-                case 24:
+                  return _context2.abrupt("break", 37);
+                case 27:
                   if (!(response.status === 429 || response.status >= 500)) {
-                    _context2.next = 26;
+                    _context2.next = 29;
                     break;
                   }
-                  return _context2.abrupt("break", 34);
-                case 26:
+                  return _context2.abrupt("break", 37);
+                case 29:
                   this.pending.shift();
                   if (!(response.status === 401 || response.status === 403)) {
-                    _context2.next = 32;
+                    _context2.next = 35;
                     break;
                   }
                   this.clearPending();
                   this.consent = undefined;
                   this.apply(false, false);
-                  return _context2.abrupt("break", 34);
-                case 32:
+                  return _context2.abrupt("break", 37);
+                case 35:
                   _context2.next = 6;
                   break;
-                case 34:
-                  _context2.prev = 34;
+                case 37:
+                  _context2.prev = 37;
                   this.sending = false;
                   if (this.revision !== revision && this.autoUpload) void this.flush();
-                  return _context2.finish(34);
-                case 38:
+                  return _context2.finish(37);
+                case 41:
                 case "end":
                   return _context2.stop();
               }
-            }, _callee2, this, [[5,, 34, 38], [13, 19]]);
+            }, _callee2, this, [[5,, 37, 41], [16, 22]]);
           }));
           function flush() {
             return _flush.apply(this, arguments);
@@ -304,6 +450,8 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
           return flush;
         }();
         _proto.clearPending = function clearPending() {
+          this.clearJourney();
+          this.journeyEvents = false;
           this.pending = [];
           this.preparing.clear();
         };
@@ -331,7 +479,7 @@ System.register("chunks:///_virtual/CoinFarmReplayDelivery.ts", ['./rollupPlugin
 });
 
 System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './FarmJourneyCopy.ts', './RealFarmPendingSummary.ts', './FarmWechatFriends.ts', './FarmGuideOverlay.ts', './MaturitySubscription.ts', './FarmSoundEffects.ts', './FarmGraphics.ts', './HarvestCollectionPanel.ts', './FarmDiscovery.ts', './FarmLevelFeedback.ts', './FarmTutorial.ts', './env', './CoinFarmSessionCapture.ts', './FarmState.ts', './FarmBeds.ts', './FarmArt.ts', './FarmDialogs.ts', './HarvestPodium.ts', './FarmUI.ts', './FarmSafeArea.ts', './RealFarmSession.ts', './RealFarmView.ts', './GardenerActor.ts', './FarmGardenerMotion.ts', './FarmAnimalOrders.ts', './ServerFarmView.ts', './ServerCoinSession.ts', './FarmApi.ts', './ServerPaymentSession.ts', './FarmNetwork.ts', './GuideTelemetry.ts', './FarmLoadingView.ts', './FarmSceneTransition.ts', './ShareLaunch.ts', './ShareLandingFlow.ts', './FarmShareLanding.ts', './FarmSharePlatform.ts', './FarmRemoteImage.ts', './ShareAdmissionFlow.ts', './FarmShareAgreement.ts', './FarmSafeLayout.ts', './FarmAdmissionGate.ts', './FarmFriends.ts', './FarmWechatProfile.ts', './FarmFriendVisit.ts'], function (exports) {
-  var _applyDecoratedDescriptor, _inheritsLoose, _initializerDefineProperty, _assertThisInitialized, _extends, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, SpriteFrame, Vec2, Vec3, sys, isValid, UITransform, Node, resources, view, ImageAsset, director, Label, UIOpacity, tween, Rect, Size, Tween, Mask, ScrollView, Sprite, Component, AudioClip, AudioSource, EffectAsset, input, profiler, ResolutionPolicy, journeyTitle, journeyCountText, journeyDisplayTitle, loadRealFarmPendingSummary, mergeRealFarmPendingSeen, readRealFarmPendingSeen, hasNewRealFarmPending, registerWechatPlayer, guideFinger, guideSpotlight, subscriptionPromptGate, isMaturityLaunch, MaturitySubscription, FARM_AUDIO_MIX, FarmSoundEffects, FarmGraphics, showHarvestCollection, treasureJar, showCropAtlas, showFarmAchievements, FarmLevelFeedback, tutorialAction, createTutorialGame, tutorialPlantGoal, EDITOR, DEBUG, createCoinFarmSessionCapture, coinFarmCapturePoint, farmReplayControl, farmReplayAdoptionAction, createGame, CROPS, ORDERED_CROPS, cropCountdown, perform, restoreGame, cropState, PLOT_LEVELS, farmLevel, farmDay, taskViews, levelProgress, cropUnlocked, CROP_LEVELS, seedsByMaturity, validateFarmDisplayName, growthHarvestStat, glassBeds, greenhouseBedPolygon, greenhouseBedCenter, greenhousePan, greenhouseZoom, greenhouseBedContains, cropAtlasRect, GLASS_COVERS, ART_NAMES, taskRewardReady, localTaskRewardTabs, taskRewardTabs, growthTime, showSeedWarehouse, showFarmTasks, showTaskBoard, showDailySignIn, drawCheckinWeek, drawCheckinStamp, drawHarvestPodium, clear, local, node, block, farmDialogBoard, label, C$1, button, color, preloadCareToolIcons, picture, fertilizerIcon, panel, containedPicture, gameIcon, currency, experience, goldButton, shelfGuide, sickle, outline, wateringCan, coinCropDetail, coinCropTools, icon, fieldCareEffect, RipeCropMotion, harvestMarker, lock, rewardDot, farmProfileCard, progress, greenhouseFarmDoor, harvestButton, sliced, modalShade, textInput, leaf, careToolIcon, gameToolButton, greenhouseArtPosition, gameToolFace, setFrames, setBlurEffect, readFarmSafeArea, resizeFarmDialogs, applyFarmDialogLayout, RealFarmSession, RealFarmView, GardenerActor, GardenerMotion, animalDeliveryPanel, animalChairs, ServerFarmView, ServerCoinSession, isDeterministicCommandCode, ServerPaymentSession, SERVER_MODE, farmApi, API_BASE, telemetryIdentityCurrent, beginJourney, createCoinFarmReplayNetwork, telemetryConsentVersion, telemetry, startInRealFarm, trackFarmAction, beginFarmInteraction, observeWechatInteractive, telemetryPageVisible, telemetryReadyDuration, openMiniProgram, observedAdmissionServices, onTelemetryConsent, onTelemetryForeground, guideTelemetry, reportRealFarmStartupError, coinGuideStep, createFarmLoading, transitionFarmScene, parseShareLaunch, observeShareLaunch, ShareLandingFlow, renderShareLanding, shareFriendCard, registerGenericShare, loadShareTemplateImage, openShare, prepareShareCard, loadFarmImage, ShareAdmissionFlow, renderShareAgreement, renderShareAdmissionStatus, renderAdmissionBackdrop, fitFarmDialog, FarmAdmissionGate, friendAvatar, renderVisitorBook, renderFriendsPanel, renderFriendReturn, renderFriendCardsPanel, formatGameBalance, renderFriendCardConfirm, profileButtonRect, saveWechatProfile, renderFriendVisit, summarizeFriendBatchReceipt;
+  var _applyDecoratedDescriptor, _inheritsLoose, _initializerDefineProperty, _assertThisInitialized, _extends, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, SpriteFrame, Vec2, Vec3, sys, isValid, UITransform, Node, resources, view, ImageAsset, director, Label, UIOpacity, tween, Rect, Size, Tween, Mask, ScrollView, Sprite, Component, AudioClip, AudioSource, EffectAsset, input, profiler, ResolutionPolicy, journeyTitle, journeyCountText, journeyDisplayTitle, loadRealFarmPendingSummary, mergeRealFarmPendingSeen, readRealFarmPendingSeen, hasNewRealFarmPending, registerWechatPlayer, guideFinger, guideSpotlight, subscriptionPromptGate, isMaturityLaunch, MaturitySubscription, FARM_AUDIO_MIX, FarmSoundEffects, FarmGraphics, showHarvestCollection, treasureJar, showCropAtlas, showFarmAchievements, FarmLevelFeedback, tutorialAction, createTutorialGame, tutorialPlantGoal, EDITOR, DEBUG, createCoinFarmSessionCapture, coinFarmCapturePoint, farmReplayControl, farmReplayAdoptionAction, createGame, CROPS, ORDERED_CROPS, cropCountdown, perform, restoreGame, cropState, PLOT_LEVELS, farmLevel, farmDay, taskViews, levelProgress, cropUnlocked, CROP_LEVELS, seedsByMaturity, validateFarmDisplayName, growthHarvestStat, glassBeds, greenhouseBedPolygon, greenhouseBedCenter, greenhousePan, greenhouseZoom, greenhouseBedContains, cropAtlasRect, GLASS_COVERS, ART_NAMES, taskRewardReady, localTaskRewardTabs, taskRewardTabs, growthTime, showSeedWarehouse, showFarmTasks, showTaskBoard, showDailySignIn, drawCheckinWeek, drawCheckinStamp, drawHarvestPodium, clear, local, node, block, farmDialogBoard, label, C$1, button, color, preloadCareToolIcons, picture, fertilizerIcon, panel, containedPicture, gameIcon, currency, experience, goldButton, shelfGuide, sickle, outline, wateringCan, coinCropDetail, coinCropTools, icon, fieldCareEffect, RipeCropMotion, harvestMarker, lock, rewardDot, farmProfileCard, progress, greenhouseFarmDoor, harvestButton, sliced, modalShade, textInput, leaf, careToolIcon, gameToolButton, greenhouseArtPosition, gameToolFace, setFrames, setBlurEffect, readFarmSafeArea, resizeFarmDialogs, applyFarmDialogLayout, RealFarmSession, RealFarmView, GardenerActor, GardenerMotion, animalDeliveryPanel, animalChairs, ServerFarmView, ServerCoinSession, isDeterministicCommandCode, ServerPaymentSession, SERVER_MODE, farmApi, API_BASE, telemetryIdentityCurrent, beginJourney, createCoinFarmReplayNetwork, readFarmRoundtripReturn, readSeedReturnFarm, telemetryConsentVersion, telemetry, startInRealFarm, reportCoinFarmStartupFailure, trackFarmAction, beginFarmInteraction, recordRoundtrip, observeWechatInteractive, telemetryPageVisible, telemetryReadyDuration, openMiniProgram, observedAdmissionServices, onTelemetryConsent, onTelemetryForeground, guideTelemetry, reportRealFarmStartupError, coinGuideStep, createFarmLoading, transitionFarmScene, parseShareLaunch, observeShareLaunch, ShareLandingFlow, renderShareLanding, shareFriendCard, registerGenericShare, loadShareTemplateImage, openShare, prepareShareCard, loadFarmImage, ShareAdmissionFlow, renderShareAgreement, renderShareAdmissionStatus, renderAdmissionBackdrop, fitFarmDialog, FarmAdmissionGate, friendAvatar, renderVisitorBook, renderFriendsPanel, renderFriendReturn, renderFriendCardsPanel, formatGameBalance, renderFriendCardConfirm, profileButtonRect, saveWechatProfile, renderFriendVisit, summarizeFriendBatchReceipt;
   return {
     setters: [function (module) {
       _applyDecoratedDescriptor = module.applyDecoratedDescriptor;
@@ -532,11 +680,15 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
       telemetryIdentityCurrent = module.telemetryIdentityCurrent;
       beginJourney = module.beginJourney;
       createCoinFarmReplayNetwork = module.createCoinFarmReplayNetwork;
+      readFarmRoundtripReturn = module.readFarmRoundtripReturn;
+      readSeedReturnFarm = module.readSeedReturnFarm;
       telemetryConsentVersion = module.telemetryConsentVersion;
       telemetry = module.telemetry;
       startInRealFarm = module.startInRealFarm;
+      reportCoinFarmStartupFailure = module.reportCoinFarmStartupFailure;
       trackFarmAction = module.trackFarmAction;
       beginFarmInteraction = module.beginFarmInteraction;
+      recordRoundtrip = module.recordRoundtrip;
       observeWechatInteractive = module.observeWechatInteractive;
       telemetryPageVisible = module.telemetryPageVisible;
       telemetryReadyDuration = module.telemetryReadyDuration;
@@ -670,6 +822,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           _this.hudTaskObservation = void 0;
           _this.boardTaskObservation = void 0;
           _this.realReminderStep = void 0;
+          _this.roundtripReturn = null;
+          _this.lastRoundtripArrival = void 0;
           _this.expectedFarmArrival = void 0;
           _this.pendingReminderArrival = void 0;
           _this.foregroundFarmRefresh = void 0;
@@ -1330,7 +1484,12 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           this.replayNetwork = createCoinFarmReplayNetwork(function (enabled, expanded) {
             recording.enable(enabled, expanded);
             adoption == null || adoption.enable(enabled, expanded);
-          }, function () {
+          }, function (boundary) {
+            if (boundary) {
+              var _ref6;
+              (_ref6 = _this4.realMode ? adoption : recording) == null || _ref6.finishBoundary();
+              return;
+            }
             if (recording.interactionEvents()) recording.finish();
             adoption == null || adoption.finish();
           });
@@ -1576,6 +1735,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                         _this7.observePlayable();
                       } else {
                         _this7.telemetryAuthorization = undefined;
+                        _this7.roundtripReturn = null;
+                        _this7.lastRoundtripArrival = undefined;
                         _this7.pendingReminderArrival = undefined;
                         _this7.expectedFarmArrival = undefined;
                         _this7.bedSeedObservation = undefined;
@@ -1593,11 +1754,12 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                   });
                   if (SERVER_MODE) {
                     wx = globalThis.wx;
-                    this.stopShareLaunch = observeShareLaunch(wx, function (launch, query, foreground) {
-                      return _this7.receivePlatformLaunch(launch, query, foreground);
+                    this.stopShareLaunch = observeShareLaunch(wx, function (launch, query, foreground, options) {
+                      return _this7.receivePlatformLaunch(launch, query, foreground, options);
                     }, function () {
                       var _this7$guideTrace, _this7$soundEffects;
                       _this7.reminderArrivalRevision++;
+                      _this7.roundtripReturn = null;
                       _this7.pendingReminderArrival = undefined;
                       _this7.foregroundFarmRefresh = undefined;
                       _this7.hudTaskObservation = undefined;
@@ -1822,8 +1984,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                 case 97:
                   _context2.prev = 97;
                   _context2.t4 = _context2["catch"](92);
+                  reportCoinFarmStartupFailure('scene-init', Date.now() - this.loadingStartedAt, _context2.t4);
                   this.failLoading('农场数据读取失败，点击重新加载', 'farm-data');
-                  console.error(_context2.t4);
                   return _context2.abrupt("return");
                 case 102:
                   this.realView = SERVER_MODE ? new ServerFarmView({
@@ -1836,8 +1998,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                         return crop.name === name;
                       })) == null ? void 0 : _ORDERED_CROPS$find.id;
                     },
-                    registerReplayControl: function registerReplayControl(node, text) {
-                      var id = farmReplayAdoptionAction(text);
+                    registerReplayControl: function registerReplayControl(node, text, target) {
+                      var id = target != null ? target : farmReplayAdoptionAction(text);
                       if (id) _this7.replayAdoptionControls.set(node, id);
                     },
                     captureSowing: function captureSowing(plot, crop) {
@@ -3010,10 +3172,11 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             })
           };
         };
-        _proto.receivePlatformLaunch = function receivePlatformLaunch(launch, query, foreground) {
+        _proto.receivePlatformLaunch = function receivePlatformLaunch(launch, query, foreground, options) {
           if (foreground === void 0) {
             foreground = false;
           }
+          this.roundtripReturn = launch ? null : readFarmRoundtripReturn(options);
           var reminderRevision = ++this.reminderArrivalRevision;
           this.pendingReminderArrival = undefined;
           this.foregroundFarmRefresh = undefined;
@@ -3058,6 +3221,11 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               farmId = typeof id === 'string' ? id : '';
             }
           } catch (_unused15) {/* 参数异常只按普通分享处理。 */}
+          var seedReturnFarm = !launch && !real ? readSeedReturnFarm(options) : '';
+          if (seedReturnFarm) {
+            real = true;
+            farmId = seedReturnFarm;
+          }
           if (real) {
             if (realReminder) this.markReminderLaunch('real', farmId, foreground, reminderRevision);
             this.handleFarmForeground(true, farmId);
@@ -3851,7 +4019,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                     });
                   };
                   load = /*#__PURE__*/function () {
-                    var _ref7 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee9() {
+                    var _ref8 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee9() {
                       var preview, _configured$image, configured, background, card, shareId;
                       return _regeneratorRuntime().wrap(function _callee9$(_context10) {
                         while (1) switch (_context10.prev = _context10.next) {
@@ -3948,8 +4116,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                               shape.fill();
                               picture(clip, 'ShareCardImage', frame, 0, 0, cardWidth, cardHeight);
                               preview.active = true;
-                              void (farmApi.firstEntryRewardOffer == null ? void 0 : farmApi.firstEntryRewardOffer().then(function (_ref8) {
-                                var offer = _ref8.offer;
+                              void (farmApi.firstEntryRewardOffer == null ? void 0 : farmApi.firstEntryRewardOffer().then(function (_ref9) {
+                                var offer = _ref9.offer;
                                 if (!current() || !offer || !isValid(clip, true)) return;
                                 var caption = offer.remainingFriends ? '好友首次进入，你得 ' + offer.diamonds + ' 钻 · 今日还可邀 ' + offer.remainingFriends + ' 人' : '今日邀请奖励已领满';
                                 label(body, 'PreviewCaption', caption, 0, -337, cardWidth, 40, 21, '#506342');
@@ -3984,7 +4152,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                       }, _callee9, null, [[6, 44, 47, 50]]);
                     }));
                     return function load() {
-                      return _ref7.apply(this, arguments);
+                      return _ref8.apply(this, arguments);
                     };
                   }();
                   _context11.next = 37;
@@ -4061,6 +4229,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               immediate: true
             });
           };
+          if (this.remote && (pageId === 'farm-data' || pageId === 'session')) {
+            reportCoinFarmStartupFailure(this.remote.ready ? 'scene-stale-snapshot' : 'scene-farm-not-ready', Date.now() - this.loadingStartedAt);
+          }
           record('failure');
           if (this.loadingBar) {
             this.loadingBar.clear();
@@ -4160,7 +4331,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                   };
                   next = 0, failed = false;
                   loadNext = /*#__PURE__*/function () {
-                    var _ref9 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee11() {
+                    var _ref10 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee11() {
                       var _loop2;
                       return _regeneratorRuntime().wrap(function _callee11$(_context13) {
                         while (1) switch (_context13.prev = _context13.next) {
@@ -4217,7 +4388,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                       }, _callee11);
                     }));
                     return function loadNext() {
-                      return _ref9.apply(this, arguments);
+                      return _ref10.apply(this, arguments);
                     };
                   }();
                   _context14.next = 6;
@@ -4896,10 +5067,10 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           return true;
         };
         _proto.showPurchaseReward = function showPurchaseReward(action, onDismiss) {
-          var _action$quantity, _ref10;
+          var _action$quantity, _ref11;
           var crop = action.type === 'buy' ? action.crop : undefined,
             quantity = (_action$quantity = action.quantity) != null ? _action$quantity : 1;
-          var resume = (_ref10 = onDismiss != null ? onDismiss : this.refreshWarehouse) != null ? _ref10 : undefined;
+          var resume = (_ref11 = onDismiss != null ? onDismiss : this.refreshWarehouse) != null ? _ref11 : undefined;
           var item = crop ? {
             name: CROPS[crop].name + '种子',
             kind: 'crop',
@@ -5046,9 +5217,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
                     sys.localStorage.setItem(key, 'seen');
                   } catch (_unused21) {/* 资格由服务端维护。 */}
                   gameIcon(p, 'Gift', 0, 66, 80);
-                  crops = remote.catalogCrops(), items = gift.rewardItems.map(function (_ref11) {
-                    var itemCode = _ref11.itemCode,
-                      quantity = _ref11.quantity;
+                  crops = remote.catalogCrops(), items = gift.rewardItems.map(function (_ref12) {
+                    var itemCode = _ref12.itemCode,
+                      quantity = _ref12.quantity;
                     var crop = crops.find(function (c) {
                       return c.seedItemCode === itemCode;
                     });
@@ -5703,7 +5874,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             var _this47 = this,
               _this$sessionCapture4;
             var _len2,
-              _ref12,
+              _ref13,
               _key2,
               type,
               allowed,
@@ -5728,10 +5899,10 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             return _regeneratorRuntime().wrap(function _callee17$(_context19) {
               while (1) switch (_context19.prev = _context19.next) {
                 case 0:
-                  for (_len2 = _args19.length, _ref12 = new Array(_len2), _key2 = 0; _key2 < _len2; _key2++) {
-                    _ref12[_key2] = _args19[_key2];
+                  for (_len2 = _args19.length, _ref13 = new Array(_len2), _key2 = 0; _key2 < _len2; _key2++) {
+                    _ref13[_key2] = _args19[_key2];
                   }
-                  type = _ref12[0], allowed = _ref12[1];
+                  type = _ref13[0], allowed = _ref13[1];
                   session = this.remote;
                   if (!(type !== 'harvest' && !session || session && !this.remoteSnapshotCurrent() || this.bulkBusy || this.planting || this.harvesting || this.tutorialActive)) {
                     _context19.next = 6;
@@ -5902,9 +6073,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           var summary = [count ? "\u5DF2\u6D47\u6C34 " + count + " \u5757" : '本次无可浇水地块', unneeded ? unneeded + " \u5757\u65E0\u9700\u6D47\u6C34\u6216\u72B6\u6001\u5DF2\u53D8" : '', changed ? changed + " \u5757\u5468\u671F\u5DF2\u53D8\u5316" : '', session.ready ? '' : '数据同步中'].filter(Boolean).join(' · ');
           var reward = {
             coins: String(coins),
-            items: Array.from(items, function (_ref13) {
-              var itemCode = _ref13[0],
-                quantity = _ref13[1];
+            items: Array.from(items, function (_ref14) {
+              var itemCode = _ref14[0],
+                quantity = _ref14[1];
               return {
                 itemCode: itemCode,
                 quantity: String(quantity)
@@ -5994,8 +6165,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             }
             return;
           }
-          var plantingIds = action === 'water' ? targets.flatMap(function (_ref14) {
-            var plot = _ref14.plot;
+          var plantingIds = action === 'water' ? targets.flatMap(function (_ref15) {
+            var plot = _ref15.plot;
             var plantingId = session.waterBatchPlantingId(plot);
             return plantingId ? [plantingId] : [];
           }) : [];
@@ -6096,8 +6267,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               };
               var claim = function claim(attempt) {
                 if (!_current3()) return;
-                void farmApi.markCoinFarmOnboardingSeen(referral).then(function (_ref15) {
-                  var claimed = _ref15.claimed;
+                void farmApi.markCoinFarmOnboardingSeen(referral).then(function (_ref16) {
+                  var claimed = _ref16.claimed;
                   try {
                     sys.localStorage.removeItem(pendingKey);
                   } catch (_unused26) {/* Already settled by the server. */}
@@ -6211,9 +6382,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             return row.box;
           });
           var blocked = function blocked(p) {
-            return boxes.some(function (_ref16) {
-              var node = _ref16.node,
-                box = _ref16.box;
+            return boxes.some(function (_ref17) {
+              var node = _ref17.node,
+                box = _ref17.box;
               return Math.abs(p.x - node.position.x) < box.width / 2 + padX && Math.abs(p.y - node.position.y) < box.height / 2 + padY;
             });
           };
@@ -6883,6 +7054,20 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             });
           }
         };
+        _proto.observeRoundtripReturn = function observeRoundtripReturn() {
+          var returned = this.roundtripReturn;
+          if (!returned) return;
+          if (Date.now() > returned.expiresAt || returned.actor && (returned.actor !== farmApi.actorId || returned.generation !== farmApi.generation)) {
+            this.roundtripReturn = null;
+            return;
+          }
+          if (!this.playableVisible() || this.farmTransition || !this.realMode || !(this.realView instanceof ServerFarmView) || !this.realView.journeyFarmVisible(returned.farmId) || !telemetryIdentityCurrent()) return;
+          this.roundtripReturn = null;
+          var key = returned.kind + ':' + returned.id;
+          if (this.lastRoundtripArrival === key) return;
+          this.lastRoundtripArrival = key;
+          recordRoundtrip(returned.kind, returned.id, 'return-arrive');
+        };
         _proto.observePlayable = function observePlayable() {
           this.observeCoinGuide();
           if (!this.playableVisible()) return;
@@ -6894,6 +7079,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             generation: farmApi.generation,
             consentVersion: telemetryConsentVersion()
           };
+          this.observeRoundtripReturn();
           var arrival = this.expectedFarmArrival;
           if (arrival && !this.farmTransition && arrival.real === this.realMode) {
             if (!arrival.real || this.realView instanceof ServerFarmView && this.realView.journeyFarmVisible(arrival.farmId)) {
@@ -6993,6 +7179,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           this.gameReminderCheck -= dt;
           if (this.gameReminderCheck <= 0) {
             this.gameReminderCheck = 1;
+            this.observeRoundtripReturn();
             this.observeFarmBranches();
             this.refreshActiveReminderOptions();
             this.offerRealPendingMessages();
@@ -7410,7 +7597,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             _this$hud,
             _this62 = this,
             _now,
-            _ref17;
+            _ref18;
           this.refreshBasketClock();
           this.refreshJourneyTracker();
           if (this.modal === 'tasks') (_this$refreshOpenTask = this.refreshOpenTaskBoard) == null || _this$refreshOpenTask.call(this);
@@ -7419,7 +7606,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           if (bulk) bulk.active = !this.tutorialActive && !this.menusHidden && this.state.plots.some(function (_, i) {
             return _this62.harvestReady(i);
           });
-          var now = (_now = (_ref17 = this.tutorialActive ? null : this.remote) == null ? void 0 : _ref17.now()) != null ? _now : Date.now();
+          var now = (_now = (_ref18 = this.tutorialActive ? null : this.remote) == null ? void 0 : _ref18.now()) != null ? _now : Date.now();
           var signature = JSON.stringify([this.menusHidden, this.tutorialActive, this.modal === 'bed-seeds' ? this.seedBed : -1, gardenHeight, this.state.plots.map(function (p, i) {
             return [p.locked, p.crop, p.plantedAt, p.readyAt, Math.floor(cropState(p, now).progress * 8), _this62.plotCareHints(i).map(function (h) {
               return h.action;
@@ -7877,9 +8064,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           return g.plot < 0 || !(p != null && p.crop) || p.plantedAt === g.plantedAt && p.crop === g.crop;
         };
         _proto.harvestReady = function harvestReady(i) {
-          var _now2, _ref18;
+          var _now2, _ref19;
           var p = this.state.plots[i];
-          return !(this.remote && !this.tutorialActive && !this.remoteSnapshotCurrent()) && !!p && !p.locked && !!p.crop && cropState(p, (_now2 = (_ref18 = this.tutorialActive ? null : this.remote) == null ? void 0 : _ref18.now()) != null ? _now2 : Date.now()).stage === 'ripe';
+          return !(this.remote && !this.tutorialActive && !this.remoteSnapshotCurrent()) && !!p && !p.locked && !!p.crop && cropState(p, (_now2 = (_ref19 = this.tutorialActive ? null : this.remote) == null ? void 0 : _ref19.now()) != null ? _now2 : Date.now()).stage === 'ripe';
         };
         _proto.showSickle = function showSickle(point) {
           var _this$tutorialLayer4;
@@ -8253,9 +8440,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             this.harvestCursor = null;
             this.farmPanStart = null;
             this.farmGestureMoved = true;
-            var _ref19 = [].concat(this.farmTouches.values()),
-              a = _ref19[0],
-              b = _ref19[1];
+            var _ref20 = [].concat(this.farmTouches.values()),
+              a = _ref20[0],
+              b = _ref20[1];
             this.farmPinch = Vec2.distance(a, b);
             return;
           }
@@ -8418,9 +8605,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             dy = p.y - old.y;
           this.farmTouches.set((_e$getID15 = e.getID()) != null ? _e$getID15 : 0, new Vec2(p.x, p.y));
           if (this.farmTouches.size >= 2) {
-            var _ref20 = [].concat(this.farmTouches.values()),
-              a = _ref20[0],
-              b = _ref20[1],
+            var _ref21 = [].concat(this.farmTouches.values()),
+              a = _ref21[0],
+              b = _ref21[1],
               distance = Vec2.distance(a, b);
             if (this.farmPinch > 8 && distance > 8 && Number.isFinite(distance)) this.farmZoom = greenhouseZoom(this.farmZoom * distance / this.farmPinch);
             this.farmPinch = distance;
@@ -8953,8 +9140,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               return;
             }
             if (!claimable) {
-              var _this76$hudTaskObserv;
-              if (task.state === 'in_progress' && task.taskInstanceId) _this76.followJourney(task, session, (_this76$hudTaskObserv = _this76.hudTaskObservation) == null ? void 0 : _this76$hudTaskObserv.step);else _this76.openTasks();
+              if (task.state === 'in_progress' && task.taskInstanceId) _this76.followJourney(task, session, _this76.observeTaskCard('task-hud', task));else _this76.openTasks();
               return;
             }
             if (_this76.modal === 'crop-detail') _this76.close();
@@ -9625,9 +9811,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             },
             deliver: function deliver(tier, redeem, vegetables) {
               if (redeem) step('redeem');
-              return openMiniProgram('vegetable-gifts', tier, true, {
-                vegetables: vegetables
-              });
+              return window.farmPreviewGift(tier, vegetables);
             },
             notice: function notice(text) {
               return _this83.toast(text);
@@ -9779,12 +9963,12 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             rewardDot(hit, 13 * u, 17 * u, 9 * u, badge);
             return hit;
           };
-          rows.forEach(function (_ref21) {
-            var name = _ref21[0],
-              icon = _ref21[1],
-              label = _ref21[2],
-              run = _ref21[3],
-              badge = _ref21[4];
+          rows.forEach(function (_ref22) {
+            var name = _ref22[0],
+              icon = _ref22[1],
+              label = _ref22[2],
+              run = _ref22[3],
+              badge = _ref22[4];
             tile(name, icon, label, badge).on(Node.EventType.TOUCH_END, function (event) {
               event.propagationStopped = true;
               if (!current()) return;
@@ -9877,9 +10061,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               return;
             }
           } catch (_unused31) {/* 无法读取本地状态仍可展示。 */}
-          void farmApi.playerMe().then(function (_ref22) {
+          void farmApi.playerMe().then(function (_ref23) {
             var _player$capabilities, _player$capabilities2;
-            var player = _ref22.player;
+            var player = _ref23.player;
             if (!current()) return;
             if (player.nickname && (player.avatarUrl || player.avatarReviewing) || ((_player$capabilities = player.capabilities) == null ? void 0 : _player$capabilities['player.profile.update']) !== true || ((_player$capabilities2 = player.capabilities) == null ? void 0 : _player$capabilities2['uploads.avatar']) !== true || !Number.isSafeInteger(player.version)) {
               offerGift();
@@ -11607,8 +11791,8 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           var scope = this.onboardingKey(),
             generation = farmApi.generation;
           var available = this.trayCrops().filter(function (c) {
-            var _supports, _ref23;
-            return (!taskCrop || c.id === taskCrop) && _this105.state.seeds[c.id] > 0 && ((_supports = (_ref23 = _this105.tutorialActive ? null : _this105.remote) == null ? void 0 : _ref23.supports(c.id)) != null ? _supports : cropUnlocked(_this105.state.xp, c.id));
+            var _supports, _ref24;
+            return (!taskCrop || c.id === taskCrop) && _this105.state.seeds[c.id] > 0 && ((_supports = (_ref24 = _this105.tutorialActive ? null : _this105.remote) == null ? void 0 : _ref24.supports(c.id)) != null ? _supports : cropUnlocked(_this105.state.xp, c.id));
           });
           if (!available.length) {
             this.showNoSeeds(false, index);
@@ -12246,9 +12430,9 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           var stats = [['累计收获', growthHarvestStat(view ? view.totalHarvestCount : this.state.harvests)], ['已开地块', this.state.plots.filter(function (plot) {
             return !plot.locked;
           }).length + ' / ' + this.state.plots.length], ['持有金币', remote ? remote.coinBalance : String(this.state.coins)]];
-          stats.forEach(function (_ref25, i) {
-            var title = _ref25[0],
-              value = _ref25[1];
+          stats.forEach(function (_ref26, i) {
+            var title = _ref26[0],
+              value = _ref26[1];
             var x = (i - 1) * 188;
             label(p, 'StatTitle' + i, title, x, 102, 180, 30, 19, '#765e41');
             label(p, 'StatValue' + i, value, x, 68, 183, 41, 26, '#694827', true);
@@ -12269,20 +12453,20 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
           });
           if (!remote) {
             var _this$state$harvestsB;
-            var records = Object.entries((_this$state$harvestsB = this.state.harvestsByCrop) != null ? _this$state$harvestsB : {}).filter(function (_ref26) {
-              var count = _ref26[1];
+            var records = Object.entries((_this$state$harvestsB = this.state.harvestsByCrop) != null ? _this$state$harvestsB : {}).filter(function (_ref27) {
+              var count = _ref27[1];
               return count > 0;
             });
-            records.sort(function (_ref27, _ref28) {
-              var a = _ref27[0],
-                ac = _ref27[1];
-              var b = _ref28[0],
-                bc = _ref28[1];
+            records.sort(function (_ref28, _ref29) {
+              var a = _ref28[0],
+                ac = _ref28[1];
+              var b = _ref29[0],
+                bc = _ref29[1];
               return bc - ac || (a < b ? -1 : a > b ? 1 : 0);
             });
-            var top = records.slice(0, 3).map(function (_ref29) {
-              var cropCode = _ref29[0],
-                count = _ref29[1];
+            var top = records.slice(0, 3).map(function (_ref30) {
+              var cropCode = _ref30[0],
+                count = _ref30[1];
               return {
                 cropCode: cropCode,
                 name: CROPS[cropCode].name,
@@ -12298,7 +12482,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             return _this111.modal === 'growth' && _this111.remote === remote && !_this111.realMode && generation === farmApi.generation && actor === farmApi.actorId && isValid(p, true);
           };
           var load = /*#__PURE__*/function () {
-            var _ref30 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee26() {
+            var _ref31 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee26() {
               var _yield$remote$readHar, entries;
               return _regeneratorRuntime().wrap(function _callee26$(_context29) {
                 while (1) switch (_context29.prev = _context29.next) {
@@ -12341,7 +12525,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               }, _callee26, null, [[4, 12]]);
             }));
             return function load() {
-              return _ref30.apply(this, arguments);
+              return _ref31.apply(this, arguments);
             };
           }();
           void load();
@@ -12411,7 +12595,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
             return _this114.modal === mode && inScene() && (!shade || isValid(shade, true) && shade.parent === _this114.overlay);
           };
           var paid = /*#__PURE__*/function () {
-            var _ref31 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee27(request, refresh) {
+            var _ref32 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee27(request, refresh) {
               var receipt, gains, key;
               return _regeneratorRuntime().wrap(function _callee27$(_context30) {
                 while (1) switch (_context30.prev = _context30.next) {
@@ -12458,7 +12642,7 @@ System.register("chunks:///_virtual/CoinFarmScene.ts", ['./rollupPluginModLoBabe
               }, _callee27);
             }));
             return function paid(_x40, _x41) {
-              return _ref31.apply(this, arguments);
+              return _ref32.apply(this, arguments);
             };
           }();
           var actions = {
@@ -12882,6 +13066,9 @@ System.register("chunks:///_virtual/CoinFarmSessionCapture.ts", ['./rollupPlugin
         GardenerReminder: 'gardener',
         BackToNote: 'gardener',
         NoteTodos: 'tasks',
+        DiningProfile: 'miniprogram',
+        TrialAction: 'miniprogram',
+        Delivery: 'miniprogram',
         GardenHostingButton: 'hosting',
         HostingRights: 'hosting',
         QuickProgress: 'workorder',
@@ -12980,7 +13167,7 @@ System.register("chunks:///_virtual/CoinFarmSessionCapture.ts", ['./rollupPlugin
         '前往小程序确认': 'checkout',
         '前往小程序确认采收': 'checkout',
         '前往小程序确认播种': 'checkout',
-        '去小程序选择农场': 'checkout',
+        '去小程序选择农场': 'miniprogram',
         '去小程序查看按次费用': 'checkout',
         '查询未完成支付': 'checkout',
         '恢复购买结果': 'checkout',
@@ -13246,6 +13433,14 @@ System.register("chunks:///_virtual/CoinFarmSessionCapture.ts", ['./rollupPlugin
           },
           interactionEvents: function interactionEvents() {
             return expanded;
+          },
+          finishBoundary: function finishBoundary() {
+            if (!enabled || !expanded || !source.visible()) return;
+            if (!replay) {
+              start(now());
+              sealedEventCount = 1;
+            }
+            finish();
           },
           tap: function tap(plot, point, token, target) {
             var _replay2;
@@ -14275,7 +14470,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       // domain 行后 usable_area_m2 < Σ已划分未退役 Farm 面积 + 新增,409;AC-02;
       // 并发超容满足者成、失败者整单回滚;D8:扩容走新划 Farm,本码不用于面积
       // 变更——Farm 面积创建时一次定死,不设面积变更命令)。
-      "PLAYER_FARM_NOT_FOUND", "FULFILLMENT_ADOPTION_OVERLAP", "FULFILLMENT_DOMAIN_CAPACITY_EXCEEDED",
+      "PLAYER_FARM_NOT_FOUND", "FULFILLMENT_ADOPTION_OVERLAP", "FULFILLMENT_DOMAIN_CAPACITY_EXCEEDED", "FARM_DIVISION_LEGACY_INTENT_NOT_FOUND",
       // BA08 双端身份(2026-09-30 业主拍板定稿,Issue #226,http/auth.ts 的
       // POST /v1/auth/wechat 按 appKey 分发后消费);语义规则:
       // MINI_PROGRAM_NOT_REGISTERED=小程序端登录且该微信 unionid 在库内没有任何
@@ -15332,14 +15527,14 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function _codePointLength(str) {
         var units = str.length;
         if (!highSurrogate.test(str)) return units;
-        var count14 = units;
+        var count16 = units;
         for (var i = 0; i < units - 1; i++) {
           if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
-            count14--;
+            count16--;
             i++;
           }
         }
-        return count14;
+        return count16;
       }
       function _getLengthableOrigin(input) {
         if (Array.isArray(input)) return "array";
@@ -23999,7 +24194,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }).superRefine(function (result, ctx) {
         if (!isValidNonNegativeIntegerString(result.quantity) || !isValidNonNegativeIntegerString(result.amount)) return;
         var quantity = 0n;
-        var amount8 = 0n;
+        var amount9 = 0n;
         for (var _iterator61 = _createForOfIteratorHelperLoose(result.priceBreakdown), _step61; !(_step61 = _iterator61()).done;) {
           var part = _step61.value;
           if (!isValidNonNegativeIntegerString(part.quantity) || !isValidNonNegativeIntegerString(part.unitPrice) || !isValidNonNegativeIntegerString(part.amount)) return;
@@ -24013,13 +24208,13 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             return;
           }
           quantity += partQuantity;
-          amount8 += partAmount;
+          amount9 += partAmount;
         }
         var prices = new Set(result.priceBreakdown.map(function (part) {
           return part.unitPrice;
         }));
         var expectedPrice = prices.size === 1 ? result.priceBreakdown[0].unitPrice : null;
-        if (quantity !== BigInt(result.quantity) || amount8 !== BigInt(result.amount) || result.unitPrice !== expectedPrice) {
+        if (quantity !== BigInt(result.quantity) || amount9 !== BigInt(result.amount) || result.unitPrice !== expectedPrice) {
           ctx.addIssue({
             code: "custom",
             message: "\u51FA\u552E\u6279\u6B21\u6C47\u603B\u4E0E\u6210\u4EA4\u7ED3\u679C\u4E0D\u4E00\u81F4"
@@ -24468,8 +24663,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var harvestRankingEntry = strictObject({
         cropCode: nonEmptyString5("cropCode"),
         name: nonEmptyString5("name"),
-        count: nonNegativeDecimalString("count").refine(function (count14) {
-          return count14 !== "0";
+        count: nonNegativeDecimalString("count").refine(function (count16) {
+          return count16 !== "0";
         }, "\u6536\u83B7\u6B21\u6570\u5FC5\u987B\u5927\u4E8E\u96F6")
       });
       var harvestRankingSchema = strictObject({
@@ -24910,6 +25105,14 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         return success(value);
       }
       var PLAYER_NOTIFICATION_PREVIEW_HEADER = "x-farm-notification-preview";
+      var PLAYER_NOTIFICATION_GROUP_HEADER = "x-farm-notification-group";
+      function isNotificationReadSnapshot(value) {
+        return Array.isArray(value) && value.length > 0 && value.length <= 100 && value.every(function (id5) {
+          return typeof id5 === "string" && NOTIFY_ENTITY_UUID_PATTERN.test(id5);
+        }) && new Set(value.map(function (id5) {
+          return id5.toLowerCase();
+        })).size === value.length;
+      }
       function validatePlayerNotificationUnreadCount(value) {
         if (!isPlainRecord(value) || !hasExactKeys(value, "unreadCount") || typeof value.unreadCount !== "number" || !Number.isSafeInteger(value.unreadCount) || value.unreadCount < 0) {
           return failure("INVALID_REQUEST", "\u901A\u77E5\u672A\u8BFB\u6570\u91CF\u683C\u5F0F\u65E0\u6548");
@@ -24925,7 +25128,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         var items = [];
         for (var _iterator65 = _createForOfIteratorHelperLoose(value.items), _step65; !(_step65 = _iterator65()).done;) {
           var item = _step65.value;
-          if (!isPlainRecord(item) || !hasOnlyKeys(item, "notificationId", "type", "bizId", "createdAt", "readAt", "title", "summary", "category") || item.title !== void 0 && (typeof item.title !== "string" || !item.title.trim() || item.title.length > 200) || item.summary !== void 0 && (typeof item.summary !== "string" || item.summary.length > 4e3) || item.category !== void 0 && (typeof item.category !== "string" || !item.category.trim() || item.category.length > 32) || typeof item.notificationId !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(item.notificationId) || typeof item.type !== "string" || !PLAYER_NOTIFICATION_TYPES.includes(item.type) || typeof item.bizId !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(item.bizId) || !photoNotificationInstant(item.createdAt) || !(item.readAt === null || photoNotificationInstant(item.readAt))) {
+          if (!isPlainRecord(item) || !hasOnlyKeys(item, "notificationId", "type", "bizId", "createdAt", "readAt", "title", "summary", "category", "readIds") || "readIds" in item && !isNotificationReadSnapshot(item.readIds) || item.title !== void 0 && (typeof item.title !== "string" || !item.title.trim() || item.title.length > 200) || item.summary !== void 0 && (typeof item.summary !== "string" || item.summary.length > 4e3) || item.category !== void 0 && (typeof item.category !== "string" || !item.category.trim() || item.category.length > 32) || typeof item.notificationId !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(item.notificationId) || typeof item.type !== "string" || !PLAYER_NOTIFICATION_TYPES.includes(item.type) || typeof item.bizId !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(item.bizId) || !photoNotificationInstant(item.createdAt) || !(item.readAt === null || photoNotificationInstant(item.readAt))) {
             return failure("INVALID_REQUEST", "\u901A\u77E5\u6761\u76EE\u683C\u5F0F\u65E0\u6548");
           }
           items.push(item);
@@ -24945,8 +25148,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         return success(value);
       }
+      var PLAYER_NOTIFICATION_DETAIL_KINDS = ["general", "hosting", "plan", "harvest", "harvest-completed", "photo", "refund", "cancelled"];
       function validatePlayerNotificationDetail(value) {
-        if (!isPlainRecord(value) || !hasExactKeys(value, "notificationId", "type", "bizId", "createdAt", "readAt", "title", "message", "details", "target")) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u683C\u5F0F\u65E0\u6548");
+        if (!isPlainRecord(value) || !hasExactKeys.apply(void 0, [value, "notificationId", "type", "bizId", "createdAt", "readAt", "title", "message", "details", "target"].concat("presentation" in value ? ["presentation"] : []))) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u683C\u5F0F\u65E0\u6548");
         var base = validatePlayerNotificationPage({
           items: [{
             notificationId: value.notificationId,
@@ -24957,8 +25161,14 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           }]
         });
         if (!base.ok || typeof value.title !== "string" || !value.title || value.title.length > 200 || typeof value.message !== "string" || value.message.length > 4e3 || !Array.isArray(value.details) || value.details.length > 30) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u5185\u5BB9\u65E0\u6548");
-        for (var _iterator66 = _createForOfIteratorHelperLoose(value.details), _step66; !(_step66 = _iterator66()).done;) {
-          var row = _step66.value;
+        var presentation = value.presentation;
+        if ("presentation" in value && (!isPlainRecord(presentation) || !hasExactKeys.apply(void 0, [presentation, "category", "kind", "highlights"].concat("location" in presentation ? ["location"] : [], "timeline" in presentation ? ["timeline"] : [], "readIds" in presentation ? ["readIds"] : [])) || "timeline" in presentation && (!Array.isArray(presentation.timeline) || presentation.timeline.length > 100) || "readIds" in presentation && !isNotificationReadSnapshot(presentation.readIds) || typeof presentation.category !== "string" || !presentation.category || presentation.category.length > 100 || !PLAYER_NOTIFICATION_DETAIL_KINDS.some(function (kind) {
+          return kind === presentation.kind;
+        }) || !Array.isArray(presentation.highlights) || presentation.highlights.length > 8)) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u5E03\u5C40\u65E0\u6548");
+        var location = isPlainRecord(presentation) ? presentation.location : void 0;
+        if (isPlainRecord(presentation) && "location" in presentation && (!isPlainRecord(location) || !hasExactKeys(location, "farmId", "bedId") || typeof location.farmId !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(location.farmId) || typeof location.bedId !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(location.bedId))) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u5730\u5757\u65E0\u6548");
+        for (var _i12 = 0, _arr4 = [].concat(value.details, isPlainRecord(presentation) && Array.isArray(presentation.highlights) ? presentation.highlights : [], isPlainRecord(presentation) && Array.isArray(presentation.timeline) ? presentation.timeline : []); _i12 < _arr4.length; _i12++) {
+          var row = _arr4[_i12];
           if (!isPlainRecord(row) || !hasExactKeys(row, "label", "value") || typeof row.label !== "string" || !row.label || row.label.length > 100 || typeof row.value !== "string" || row.value.length > 2e3) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u5B57\u6BB5\u65E0\u6548");
         }
         if (value.target !== null && (!isPlainRecord(value.target) || !hasExactKeys(value.target, "type", "id") || !["order", "refund", "care", "photo", "farm"].includes(String(value.target.type)) || typeof value.target.id !== "string" || !NOTIFY_ENTITY_UUID_PATTERN.test(value.target.id))) return failure("INVALID_REQUEST", "\u901A\u77E5\u8BE6\u60C5\u76EE\u6807\u65E0\u6548");
@@ -24973,8 +25183,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function validateReminderDiagnostics(value) {
         if (!isPlainRecord(value) || !hasExactKeys(value, "items") || !Array.isArray(value.items) || value.items.length > 3) return failure("INVALID_REQUEST", "\u63D0\u9192\u72B6\u6001\u65E0\u6548");
         var scenes = /* @__PURE__ */new Set();
-        for (var _iterator67 = _createForOfIteratorHelperLoose(value.items), _step67; !(_step67 = _iterator67()).done;) {
-          var item = _step67.value;
+        for (var _iterator66 = _createForOfIteratorHelperLoose(value.items), _step66; !(_step66 = _iterator66()).done;) {
+          var item = _step66.value;
           if (!isPlainRecord(item) || !hasExactKeys(item, "scene", "channel", "status", "updatedAt", "subscribeRejected", "failureCode") || typeof item.scene !== "string" || !["maturity", "workorder", "advisory"].includes(item.scene) || scenes.has(item.scene) || typeof item.channel !== "string" || !["wechat_subscribe", "wechat_official_account"].includes(item.channel) || !NOTIFY_TASK_STATUSES.includes(item.status) || typeof item.updatedAt !== "string" || !Number.isFinite(Date.parse(item.updatedAt)) || typeof item.subscribeRejected !== "boolean" || !(item.failureCode === null || typeof item.failureCode === "string" && NOTIFY_FAILURE_CODE_PATTERN.test(item.failureCode))) return failure("INVALID_REQUEST", "\u63D0\u9192\u72B6\u6001\u65E0\u6548");
           scenes.add(item.scene);
         }
@@ -25079,8 +25289,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "allowedActions \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4(\u7A7A\u52A8\u4F5C\u96C6\u4E0D\u6388\u4E88\u4EFB\u4F55\u6743\u9650)");
         }
         var actions = [];
-        for (var _iterator68 = _createForOfIteratorHelperLoose(value.allowedActions), _step68; !(_step68 = _iterator68()).done;) {
-          var action = _step68.value;
+        for (var _iterator67 = _createForOfIteratorHelperLoose(value.allowedActions), _step67; !(_step67 = _iterator67()).done;) {
+          var action = _step67.value;
           if (typeof action !== "string" || !isKnownAdminStaffAction(action)) {
             return failure("INVALID_REQUEST", "allowedActions \u542B\u672A\u77E5\u52A8\u4F5C:" + String(action) + ";\u8BCD\u8868\u4E3A " + ADMIN_STAFF_ACTIONS.join(" / "));
           }
@@ -25147,8 +25357,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "scopes \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var scopes = [];
-        for (var _iterator69 = _createForOfIteratorHelperLoose(value.scopes), _step69; !(_step69 = _iterator69()).done;) {
-          var scope = _step69.value;
+        for (var _iterator68 = _createForOfIteratorHelperLoose(value.scopes), _step68; !(_step68 = _iterator68()).done;) {
+          var scope = _step68.value;
           var _checked = validateAdminScope(scope);
           if (!_checked.ok) {
             return _checked;
@@ -25252,8 +25462,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (value.length > PICKUP_TIME_SLOTS_MAX) return failure("INVALID_REQUEST", "timeSlots \u6700\u591A " + PICKUP_TIME_SLOTS_MAX + " \u9879");
         var out = [];
         var seen = /* @__PURE__ */new Set();
-        for (var _iterator70 = _createForOfIteratorHelperLoose(value), _step70; !(_step70 = _iterator70()).done;) {
-          var raw = _step70.value;
+        for (var _iterator69 = _createForOfIteratorHelperLoose(value), _step69; !(_step69 = _iterator69()).done;) {
+          var raw = _step69.value;
           var checked = slotText(raw, "timeSlots[]");
           if (!checked.ok) return checked;
           if (seen.has(checked.value)) return failure("INVALID_REQUEST", "timeSlots \u4E0D\u5F97\u91CD\u590D");
@@ -25266,15 +25476,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value)) return failure("INVALID_REQUEST", "\u53EF\u7EA6\u6765\u6E90\u5FC5\u987B\u662F JSON \u5BF9\u8C61");
         if (value.sourceType === MARKET_PICKUP_SOURCE_TYPE) {
           if (!hasOnlyKeys(value, "sourceType", "sourceId", "farmId", "domainId", "orderId", "quantityKg", "farmName", "bedCode", "cropName")) return failure("INVALID_REQUEST", "\u5E02\u573A\u81EA\u63D0\u6765\u6E90\u5B57\u6BB5\u4E0D\u7B26\u5408\u5951\u7EA6");
-          for (var _i12 = 0, _arr4 = ["sourceId", "farmId", "domainId", "orderId"]; _i12 < _arr4.length; _i12++) {
-            var key = _arr4[_i12];
+          for (var _i13 = 0, _arr5 = ["sourceId", "farmId", "domainId", "orderId"]; _i13 < _arr5.length; _i13++) {
+            var key = _arr5[_i13];
             var checked = uuid3(value[key], key);
             if (!checked.ok) return checked;
           }
           var quantityKg2 = kg(value.quantityKg, "quantityKg");
           if (!quantityKg2.ok) return quantityKg2;
-          for (var _i13 = 0, _arr5 = ["farmName", "bedCode", "cropName"]; _i13 < _arr5.length; _i13++) {
-            var _key15 = _arr5[_i13];
+          for (var _i14 = 0, _arr6 = ["farmName", "bedCode", "cropName"]; _i14 < _arr6.length; _i14++) {
+            var _key15 = _arr6[_i14];
             if (typeof value[_key15] !== "string" || value[_key15].trim().length === 0) return failure("INVALID_REQUEST", _key15 + " \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
           }
           return success({
@@ -25293,15 +25503,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "\u53EF\u7EA6\u6765\u6E90\u5B57\u6BB5\u4E0D\u7B26\u5408\u5951\u7EA6");
         }
         if (value.sourceType !== PICKUP_SOURCE_TYPE) return failure("INVALID_REQUEST", "sourceType \u65E0\u6548");
-        for (var _i14 = 0, _arr6 = ["sourceId", "batchId", "realPlantingId", "farmId", "domainId"]; _i14 < _arr6.length; _i14++) {
-          var _key16 = _arr6[_i14];
+        for (var _i15 = 0, _arr7 = ["sourceId", "batchId", "realPlantingId", "farmId", "domainId"]; _i15 < _arr7.length; _i15++) {
+          var _key16 = _arr7[_i15];
           var _checked2 = uuid3(value[_key16], _key16);
           if (!_checked2.ok) return _checked2;
         }
         var quantityKg = kg(value.quantityKg, "quantityKg");
         if (!quantityKg.ok) return quantityKg;
-        for (var _i15 = 0, _arr7 = ["farmName", "bedCode", "cropName"]; _i15 < _arr7.length; _i15++) {
-          var _key17 = _arr7[_i15];
+        for (var _i16 = 0, _arr8 = ["farmName", "bedCode", "cropName"]; _i16 < _arr8.length; _i16++) {
+          var _key17 = _arr8[_i16];
           if (typeof value[_key17] !== "string" || value[_key17].trim().length === 0) return failure("INVALID_REQUEST", _key17 + " \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
         }
         var point2 = value.pickupPoint === void 0 ? void 0 : validatePickupPointPublicItem(value.pickupPoint);
@@ -25330,8 +25540,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!pointId.ok) return pointId;
         var domainId = uuid3(value.domainId, "domainId");
         if (!domainId.ok) return domainId;
-        for (var _i16 = 0, _arr8 = ["name", "address", "openingHoursDescription"]; _i16 < _arr8.length; _i16++) {
-          var key = _arr8[_i16];
+        for (var _i17 = 0, _arr9 = ["name", "address", "openingHoursDescription"]; _i17 < _arr9.length; _i17++) {
+          var key = _arr9[_i17];
           var checked = pointContentText(value[key], key);
           if (!checked.ok) return checked;
         }
@@ -25359,8 +25569,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!domainId.ok) return domainId;
         if (!Array.isArray(value.points)) return failure("INVALID_REQUEST", "points \u5FC5\u987B\u662F\u6570\u7EC4");
         var points = [];
-        for (var _iterator71 = _createForOfIteratorHelperLoose(value.points), _step71; !(_step71 = _iterator71()).done;) {
-          var raw = _step71.value;
+        for (var _iterator70 = _createForOfIteratorHelperLoose(value.points), _step70; !(_step70 = _iterator70()).done;) {
+          var raw = _step70.value;
           var checked = validatePlayerPickupPointOption(raw);
           if (!checked.ok) return checked;
           points.push(checked.value);
@@ -25377,15 +25587,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (value.sourceType === MARKET_PICKUP_SOURCE_TYPE) {
           var marketKeys = ["schemaVersion", "sourceType", "sourceId", "orderId", "farmId", "domainId", "ownerPlayerId", "quantityKg", "pointId", "pointVersion", "pointName", "pointAddress", "openingHoursDescription", "timeSlots", "slot"];
           if (!hasOnlyKeys.apply(void 0, [value].concat(marketKeys)) || value.schemaVersion !== 1) return failure("INVALID_REQUEST", "\u5E02\u573A\u81EA\u63D0\u5FEB\u7167\u5B57\u6BB5\u4E0D\u7B26\u5408\u5951\u7EA6");
-          for (var _i17 = 0, _arr9 = ["sourceId", "orderId", "farmId", "domainId", "ownerPlayerId", "pointId"]; _i17 < _arr9.length; _i17++) {
-            var key = _arr9[_i17];
+          for (var _i18 = 0, _arr10 = ["sourceId", "orderId", "farmId", "domainId", "ownerPlayerId", "pointId"]; _i18 < _arr10.length; _i18++) {
+            var key = _arr10[_i18];
             var checked = uuid3(value[key], key);
             if (!checked.ok) return checked;
           }
-          for (var _i18 = 0, _arr10 = [["pointName", "name"], ["pointAddress", "address"], ["openingHoursDescription", "openingHoursDescription"]]; _i18 < _arr10.length; _i18++) {
-            var _arr10$_i = _arr10[_i18],
-              _key18 = _arr10$_i[0],
-              field = _arr10$_i[1];
+          for (var _i19 = 0, _arr11 = [["pointName", "name"], ["pointAddress", "address"], ["openingHoursDescription", "openingHoursDescription"]]; _i19 < _arr11.length; _i19++) {
+            var _arr11$_i = _arr11[_i19],
+              _key18 = _arr11$_i[0],
+              field = _arr11$_i[1];
             var _checked3 = pointContentText(value[_key18], field);
             if (!_checked3.ok) return _checked3;
           }
@@ -25419,13 +25629,13 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!hasOnlyKeys.apply(void 0, [value].concat(keys))) return failure("INVALID_REQUEST", "\u81EA\u63D0\u5FEB\u7167\u5B57\u6BB5\u4E0D\u7B26\u5408\u5951\u7EA6");
         if (value.schemaVersion !== 1) return failure("INVALID_REQUEST", "\u5FEB\u7167 schemaVersion \u65E0\u6548");
         if (value.sourceType !== PICKUP_SOURCE_TYPE && value.sourceType !== MARKET_PICKUP_SOURCE_TYPE) return failure("INVALID_REQUEST", "sourceType \u65E0\u6548");
-        for (var _i19 = 0, _arr11 = ["sourceId", "batchId", "realPlantingId", "requestId", "occurrenceId", "taskId", "farmId", "domainId", "ownerPlayerId", "pointId"]; _i19 < _arr11.length; _i19++) {
-          var _key19 = _arr11[_i19];
+        for (var _i20 = 0, _arr12 = ["sourceId", "batchId", "realPlantingId", "requestId", "occurrenceId", "taskId", "farmId", "domainId", "ownerPlayerId", "pointId"]; _i20 < _arr12.length; _i20++) {
+          var _key19 = _arr12[_i20];
           var _checked4 = uuid3(value[_key19], _key19);
           if (!_checked4.ok) return _checked4;
         }
-        for (var _i20 = 0, _arr12 = ["pointName", "pointAddress", "openingHoursDescription"]; _i20 < _arr12.length; _i20++) {
-          var _key20 = _arr12[_i20];
+        for (var _i21 = 0, _arr13 = ["pointName", "pointAddress", "openingHoursDescription"]; _i21 < _arr13.length; _i21++) {
+          var _key20 = _arr13[_i21];
           var _field = _key20 === "pointName" ? "name" : _key20 === "pointAddress" ? "address" : "openingHoursDescription";
           var _checked5 = pointContentText(value[_key20], _field);
           if (!_checked5.ok) return _checked5;
@@ -25470,13 +25680,13 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "status \u65E0\u6548");
         }
         if (value.feeOrderId !== null) return failure("INVALID_REQUEST", "\u81EA\u63D0\u914D\u9001\u5355\u4E0D\u6302\u6536\u8D39\u8BA2\u5355");
-        for (var _i21 = 0, _arr13 = ["deliveryId", "sourceId", "playerId", "pickupPointId"]; _i21 < _arr13.length; _i21++) {
-          var key = _arr13[_i21];
+        for (var _i22 = 0, _arr14 = ["deliveryId", "sourceId", "playerId", "pickupPointId"]; _i22 < _arr14.length; _i22++) {
+          var key = _arr14[_i22];
           var checked = uuid3(value[key], key);
           if (!checked.ok) return checked;
         }
-        for (var _i22 = 0, _arr14 = ["replacesDeliveryId", "replacedByDeliveryId"]; _i22 < _arr14.length; _i22++) {
-          var _key21 = _arr14[_i22];
+        for (var _i23 = 0, _arr15 = ["replacesDeliveryId", "replacedByDeliveryId"]; _i23 < _arr15.length; _i23++) {
+          var _key21 = _arr15[_i23];
           if (value[_key21] !== null) {
             var _checked6 = uuid3(value[_key21], _key21);
             if (!_checked6.ok) return _checked6;
@@ -25580,8 +25790,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!signature) return null;
         var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
         var number3 = 0;
-        for (var _iterator72 = _createForOfIteratorHelperLoose(signature.slice(0, 6)), _step72; !(_step72 = _iterator72()).done;) {
-          var ch = _step72.value;
+        for (var _iterator71 = _createForOfIteratorHelperLoose(signature.slice(0, 6)), _step71; !(_step71 = _iterator71()).done;) {
+          var ch = _step71.value;
           number3 = number3 * 64 + alphabet.indexOf(ch);
         }
         return String(number3 % 1e7).padStart(7, "0");
@@ -25619,8 +25829,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (status2 !== "active" && credential !== null) return failure("INVALID_REQUEST", "\u975E active \u51ED\u8BC1\u4E0D\u5F97\u8FD4\u56DE token");
         if (credential === null) {
           if (value.manualCode !== void 0) return failure("INVALID_REQUEST", "\u65E0\u6709\u6548\u51ED\u8BC1\u65F6\u4E0D\u5F97\u8FD4\u56DE\u9886\u53D6\u7801");
-          for (var _i23 = 0, _arr15 = ["credentialGeneration", "issuedAt", "expiresAt", "configVersion", "keyId"]; _i23 < _arr15.length; _i23++) {
-            var key = _arr15[_i23];
+          for (var _i24 = 0, _arr16 = ["credentialGeneration", "issuedAt", "expiresAt", "configVersion", "keyId"]; _i24 < _arr16.length; _i24++) {
+            var key = _arr16[_i24];
             if (value[key] !== null) return failure("INVALID_REQUEST", "\u65E0 token \u65F6\u51ED\u8BC1\u5143\u4FE1\u606F\u5FC5\u987B\u5168\u4E3A\u7A7A");
           }
           return success({
@@ -25723,13 +25933,13 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "mealCount", "people")) {
           return failure("INVALID_REQUEST", "\u91C7\u6536\u7528\u9910\u610F\u5411\u5B57\u6BB5\u65E0\u6548");
         }
-        var count14 = validateHarvestMealCount(value.mealCount);
-        if (!count14.ok) return count14;
+        var count16 = validateHarvestMealCount(value.mealCount);
+        if (!count16.ok) return count16;
         if (value.people !== void 0 && (typeof value.people !== "number" || !Number.isInteger(value.people) || value.people < 1 || value.people > 99)) {
           return failure("INVALID_REQUEST", "\u91C7\u6536\u7528\u9910\u4EBA\u6570\u65E0\u6548");
         }
         return success(_extends({
-          mealCount: count14.value
+          mealCount: count16.value
         }, value.people === void 0 ? {} : {
           people: value.people
         }));
@@ -25853,15 +26063,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!validateUuid(value.realPlantingId, "realPlantingId").ok) {
           return failure("INVALID_REQUEST", "realPlantingId \u5FC5\u987B\u662F UUID");
         }
-        for (var _i25 = 0, _arr17 = ["planId", "confirmedBy", "rescheduledFromOccurrenceId", "rescheduledToOccurrenceId"]; _i25 < _arr17.length; _i25++) {
-          var field = _arr17[_i25];
+        for (var _i26 = 0, _arr18 = ["planId", "confirmedBy", "rescheduledFromOccurrenceId", "rescheduledToOccurrenceId"]; _i26 < _arr18.length; _i26++) {
+          var field = _arr18[_i26];
           if (value[field] === null) continue;
           if (!validateUuid(value[field], field).ok) {
             return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F UUID \u6216 null");
           }
         }
-        for (var _i26 = 0, _arr18 = ["scheduledAt", "createdAt"]; _i26 < _arr18.length; _i26++) {
-          var _field2 = _arr18[_i26];
+        for (var _i27 = 0, _arr19 = ["scheduledAt", "createdAt"]; _i27 < _arr19.length; _i27++) {
+          var _field2 = _arr19[_i27];
           if (!validateUtcInstant(value[_field2], _field2).ok) {
             return failure("INVALID_REQUEST", _field2 + " \u5FC5\u987B\u662F UTC ISO \u65F6\u95F4");
           }
@@ -25874,8 +26084,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             return failure("INVALID_REQUEST", "windowEndsAt \u5FC5\u987B\u665A\u4E8E scheduledAt");
           }
         }
-        for (var _i27 = 0, _arr19 = ["confirmedAt"]; _i27 < _arr19.length; _i27++) {
-          var _field3 = _arr19[_i27];
+        for (var _i28 = 0, _arr20 = ["confirmedAt"]; _i28 < _arr20.length; _i28++) {
+          var _field3 = _arr20[_i28];
           if (value[_field3] === null) continue;
           if (!validateUtcInstant(value[_field3], _field3).ok) {
             return failure("INVALID_REQUEST", _field3 + " \u5FC5\u987B\u662F UTC ISO \u65F6\u95F4\u6216 null");
@@ -25893,8 +26103,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "\u4EC5 waiting_confirmation(\u5F85\u5458\u5DE5\u786E\u8BA4)\u4E0E cancelled(\u4ECE\u672A\u5F00\u7A97\u5373\u88AB\u91CD\u6392\u53D6\u4EE3)\u5141\u8BB8 windowEndsAt \u4E3A null");
         }
         if (statusIsLive) {
-          for (var _i28 = 0, _arr20 = ["confirmedBy", "confirmedAt", "eligibleStage"]; _i28 < _arr20.length; _i28++) {
-            var _field4 = _arr20[_i28];
+          for (var _i29 = 0, _arr21 = ["confirmedBy", "confirmedAt", "eligibleStage"]; _i29 < _arr21.length; _i29++) {
+            var _field4 = _arr21[_i29];
             if (value[_field4] === null) {
               return failure("INVALID_REQUEST", "open/requested \u5FC5\u987B\u6709 " + _field4);
             }
@@ -25929,14 +26139,14 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "\u91C7\u6536\u7533\u8BF7\u5B57\u6BB5\u65E0\u6548");
         }
         var allowed = /* @__PURE__ */new Set(["requestId", "occurrenceId", "realPlantingId", "playerId", "requestedQuantity", "unit", "requestedSlot", "status", "fieldTaskId", "createdAt", "deliveryMethod"]);
-        for (var _i29 = 0, _Object$keys3 = Object.keys(value); _i29 < _Object$keys3.length; _i29++) {
-          var key = _Object$keys3[_i29];
+        for (var _i30 = 0, _Object$keys3 = Object.keys(value); _i30 < _Object$keys3.length; _i30++) {
+          var key = _Object$keys3[_i30];
           if (!allowed.has(key)) {
             return failure("INVALID_REQUEST", "\u91C7\u6536\u7533\u8BF7\u5B57\u6BB5\u65E0\u6548");
           }
         }
-        for (var _i30 = 0, _arr21 = ["requestId", "occurrenceId", "realPlantingId", "playerId", "unit", "requestedSlot", "status", "fieldTaskId", "createdAt"]; _i30 < _arr21.length; _i30++) {
-          var _key22 = _arr21[_i30];
+        for (var _i31 = 0, _arr22 = ["requestId", "occurrenceId", "realPlantingId", "playerId", "unit", "requestedSlot", "status", "fieldTaskId", "createdAt"]; _i31 < _arr22.length; _i31++) {
+          var _key22 = _arr22[_i31];
           if (!(_key22 in value)) {
             return failure("INVALID_REQUEST", "\u91C7\u6536\u7533\u8BF7\u5B57\u6BB5\u65E0\u6548");
           }
@@ -25944,8 +26154,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if ("deliveryMethod" in value && value.deliveryMethod !== null && !ADMIN_HARVEST_DELIVERY_METHOD_VALUES.includes(value.deliveryMethod)) {
           return failure("INVALID_REQUEST", "deliveryMethod \u8BCD\u8868\u4E3A " + ADMIN_HARVEST_DELIVERY_METHOD_VALUES.join(" / ") + " \u6216 null");
         }
-        for (var _i31 = 0, _arr22 = ["requestId", "occurrenceId", "realPlantingId", "playerId"]; _i31 < _arr22.length; _i31++) {
-          var field = _arr22[_i31];
+        for (var _i32 = 0, _arr23 = ["requestId", "occurrenceId", "realPlantingId", "playerId"]; _i32 < _arr23.length; _i32++) {
+          var field = _arr23[_i32];
           if (!validateUuid(value[field], field).ok) {
             return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F UUID");
           }
@@ -26013,8 +26223,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (!validateUuid(value.openWindow.occurrenceId, "openWindow.occurrenceId").ok) {
             return failure("INVALID_REQUEST", "openWindow.occurrenceId \u5FC5\u987B\u662F UUID");
           }
-          for (var _i32 = 0, _arr23 = ["scheduledAt", "windowEndsAt"]; _i32 < _arr23.length; _i32++) {
-            var field = _arr23[_i32];
+          for (var _i33 = 0, _arr24 = ["scheduledAt", "windowEndsAt"]; _i33 < _arr24.length; _i33++) {
+            var field = _arr24[_i33];
             if (!validateUtcInstant(value.openWindow[field], "openWindow." + field).ok) {
               return failure("INVALID_REQUEST", "openWindow." + field + " \u5FC5\u987B\u662F UTC ISO \u65F6\u95F4");
             }
@@ -26030,8 +26240,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (!isPlainRecord(value.estimate) || !hasExactKeys(value.estimate, "min", "max", "unit", "isEstimate")) {
             return failure("INVALID_REQUEST", "estimate \u5B57\u6BB5\u65E0\u6548");
           }
-          for (var _i33 = 0, _arr24 = ["min", "max"]; _i33 < _arr24.length; _i33++) {
-            var _field5 = _arr24[_i33];
+          for (var _i34 = 0, _arr25 = ["min", "max"]; _i34 < _arr25.length; _i34++) {
+            var _field5 = _arr25[_i34];
             if (!isValidFixedScaleDecimalString(value.estimate[_field5])) {
               return failure("INVALID_REQUEST", "estimate." + _field5 + " \u5FC5\u987B\u662F 3 \u4F4D\u5C0F\u6570\u5B57\u7B26\u4E32");
             }
@@ -26373,8 +26583,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         var playerId = validateUuid3(value.playerId, "playerId");
         if (!playerId.ok) return playerId;
-        for (var _i41 = 0, _arr31 = ["farmDomainName", "cropName", "cropCode"]; _i41 < _arr31.length; _i41++) {
-          var key = _arr31[_i41];
+        for (var _i42 = 0, _arr32 = ["farmDomainName", "cropName", "cropCode"]; _i42 < _arr32.length; _i42++) {
+          var key = _arr32[_i42];
           if (typeof value[key] !== "string" || value[key].trim().length === 0) return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
         }
         if ("farmName" in value && (typeof value.farmName !== "string" || value.farmName.trim().length === 0 || [].concat(value.farmName).length > 280)) return failure("INVALID_REQUEST", "farmName \u5FC5\u987B\u662F 1\u2013280 \u4E2A\u5B57\u7B26");
@@ -26474,8 +26684,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (!isPlainRecord(readiness2) || !hasOnlyKeys(readiness2, "ready", "code", "message") || typeof readiness2.ready !== "boolean") {
             return failure("INVALID_REQUEST", "executionReadiness \u5FC5\u987B\u662F\u5305\u542B ready \u5E03\u5C14\u503C\u7684 JSON \u5BF9\u8C61");
           }
-          for (var _i42 = 0, _arr32 = ["code", "message"]; _i42 < _arr32.length; _i42++) {
-            var key = _arr32[_i42];
+          for (var _i43 = 0, _arr33 = ["code", "message"]; _i43 < _arr33.length; _i43++) {
+            var key = _arr33[_i43];
             if (readiness2[key] !== void 0 && (typeof readiness2[key] !== "string" || readiness2[key].length === 0 || readiness2[key].length > 128)) {
               return failure("INVALID_REQUEST", "executionReadiness." + key + " \u5FC5\u987B\u662F 1-128 \u5B57\u7B26\u7684\u5B57\u7B26\u4E32");
             }
@@ -26502,8 +26712,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           }
           summary.assignedStaffId = assignedStaffId.value;
         }
-        for (var _i43 = 0, _arr33 = ["farmCode", "bedCode", "assignedStaffLogin", "assignedStaffDisplayName"]; _i43 < _arr33.length; _i43++) {
-          var _key24 = _arr33[_i43];
+        for (var _i44 = 0, _arr34 = ["farmCode", "bedCode", "assignedStaffLogin", "assignedStaffDisplayName"]; _i44 < _arr34.length; _i44++) {
+          var _key24 = _arr34[_i44];
           if (_key24 in value && value[_key24] !== void 0) {
             var v = value[_key24];
             if (typeof v !== "string" || v.length === 0 || v.length > 64) {
@@ -26548,24 +26758,24 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if ("stages" in details) {
             if (!Array.isArray(details.stages) || details.stages.length > 100) return failure("INVALID_REQUEST", "\u4F5C\u4E1A\u9636\u6BB5\u8BCD\u8868\u65E0\u6548");
             var seen = /* @__PURE__ */new Set();
-            for (var _iterator73 = _createForOfIteratorHelperLoose(details.stages), _step73; !(_step73 = _iterator73()).done;) {
-              var stage = _step73.value;
+            for (var _iterator72 = _createForOfIteratorHelperLoose(details.stages), _step72; !(_step72 = _iterator72()).done;) {
+              var stage = _step72.value;
               if (!isPlainRecord(stage) || !hasExactKeys(stage, "code", "name") || typeof stage.code !== "string" || !stage.code.trim() || stage.code.length > 64 || typeof stage.name !== "string" || !stage.name.trim() || stage.name.length > 280 || seen.has(stage.code)) return failure("INVALID_REQUEST", "\u4F5C\u4E1A\u9636\u6BB5\u8BCD\u8868\u65E0\u6548");
               seen.add(stage.code);
             }
           }
-          for (var _i44 = 0, _arr34 = [["requester", "playerId", void 0, "nickname"], ["completedBy", "staffId", "login", "displayName"], ["order", "orderId", "orderNo", void 0]]; _i44 < _arr34.length; _i44++) {
-            var _arr34$_i = _arr34[_i44],
-              _key25 = _arr34$_i[0],
-              idKey = _arr34$_i[1],
-              required2 = _arr34$_i[2],
-              optional2 = _arr34$_i[3];
+          for (var _i45 = 0, _arr35 = [["requester", "playerId", void 0, "nickname"], ["completedBy", "staffId", "login", "displayName"], ["order", "orderId", "orderNo", void 0]]; _i45 < _arr35.length; _i45++) {
+            var _arr35$_i = _arr35[_i45],
+              _key25 = _arr35$_i[0],
+              idKey = _arr35$_i[1],
+              required2 = _arr35$_i[2],
+              optional2 = _arr35$_i[3];
             if (!(_key25 in details)) continue;
             var item = details[_key25];
             var keys = [idKey].concat(required2 ? [required2] : [], optional2 ? [optional2] : []);
             if (!isPlainRecord(item) || !hasOnlyKeys.apply(void 0, [item].concat(keys)) || !validateUuid3(item[idKey], idKey).ok) return failure("INVALID_REQUEST", "\u4F5C\u4E1A\u5173\u8054\u5BF9\u8C61\u65E0\u6548");
-            for (var _i45 = 0, _arr35 = [required2, optional2]; _i45 < _arr35.length; _i45++) {
-              var field = _arr35[_i45];
+            for (var _i46 = 0, _arr36 = [required2, optional2]; _i46 < _arr36.length; _i46++) {
+              var field = _arr36[_i46];
               if (field && (field === required2 || field in item) && (typeof item[field] !== "string" || item[field].trim().length === 0 || item[field].length > 280)) return failure("INVALID_REQUEST", "\u4F5C\u4E1A\u5173\u8054\u540D\u79F0\u65E0\u6548");
             }
           }
@@ -26604,8 +26814,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             return failure("INVALID_REQUEST", "evidence \u5FC5\u987B\u662F\u4EFB\u52A1\u8BC1\u636E\u6458\u8981\u6570\u7EC4");
           }
           var items = [];
-          for (var _iterator74 = _createForOfIteratorHelperLoose(evidence3), _step74; !(_step74 = _iterator74()).done;) {
-            var _item = _step74.value;
+          for (var _iterator73 = _createForOfIteratorHelperLoose(evidence3), _step73; !(_step73 = _iterator73()).done;) {
+            var _item = _step73.value;
             var checked = validateAdminFulfillmentTaskEvidenceItem(_item);
             if (!checked.ok) {
               return checked;
@@ -26675,8 +26885,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u53EF\u6307\u6D3E\u6267\u884C\u4EBA\u6458\u8981\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator75 = _createForOfIteratorHelperLoose(value.items), _step75; !(_step75 = _iterator75()).done;) {
-          var item = _step75.value;
+        for (var _iterator74 = _createForOfIteratorHelperLoose(value.items), _step74; !(_step74 = _iterator74()).done;) {
+          var item = _step74.value;
           var checked = validateAdminFulfillmentTaskAssignee(item);
           if (!checked.ok) {
             return checked;
@@ -26884,8 +27094,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         var legacyDate = validateOptionalTimestamp(value, "legacyPlantedAt");
         if (!legacyDate.ok) return legacyDate;
         if (legacyDate.value !== void 0) summary.legacyPlantedAt = legacyDate.value;
-        for (var _iterator76 = _createForOfIteratorHelperLoose(REAL_PLANTING_CATALOG_LABEL_KEYS), _step76; !(_step76 = _iterator76()).done;) {
-          var key = _step76.value;
+        for (var _iterator75 = _createForOfIteratorHelperLoose(REAL_PLANTING_CATALOG_LABEL_KEYS), _step75; !(_step75 = _iterator75()).done;) {
+          var key = _step75.value;
           if (!(key in value)) continue;
           if (typeof value[key] !== "string" || value[key].trim() === "") {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
@@ -26912,8 +27122,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (!Array.isArray(stages) || stages.length === 0) {
             return failure("INVALID_REQUEST", "harvestEligibleStages \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u6570\u7EC4(\u65E0\u5019\u9009\u65F6\u7701\u7565\u8BE5\u5B57\u6BB5)");
           }
-          for (var _iterator77 = _createForOfIteratorHelperLoose(stages), _step77; !(_step77 = _iterator77()).done;) {
-            var stage = _step77.value;
+          for (var _iterator76 = _createForOfIteratorHelperLoose(stages), _step76; !(_step76 = _iterator76()).done;) {
+            var stage = _step76.value;
             if (typeof stage !== "string" || stage.trim().length === 0 || stage.length > ADMIN_FULFILLMENT_STAGE_CODE_MAX_LENGTH) {
               return failure("INVALID_REQUEST", "harvestEligibleStages \u6BCF\u9879\u5FC5\u987B\u662F 1-" + ADMIN_FULFILLMENT_STAGE_CODE_MAX_LENGTH + " \u4E2A\u5B57\u7B26\u7684\u975E\u7A7A\u767D\u5B57\u7B26\u4E32");
             }
@@ -26964,8 +27174,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var ADMIN_SERVICE_ADVISORY_SERVICES = ["water", "fertilize", "pest", "harvest", "removal", "tilling", "weeding", "patrol"];
       var ADVISORY_TARGET_DISPLAY_KEYS = ["farmCode", "farmDomainName", "bedCode", "cropCode", "cropName", "farmId", "farmDomainId", "adoptionBedId", "playerId", "playerNickname"];
       function validateAdvisoryTargetDisplay(value) {
-        for (var _i49 = 0, _arr39 = ["farmCode", "farmDomainName", "bedCode", "cropCode"]; _i49 < _arr39.length; _i49++) {
-          var field = _arr39[_i49];
+        for (var _i50 = 0, _arr40 = ["farmCode", "farmDomainName", "bedCode", "cropCode"]; _i50 < _arr40.length; _i50++) {
+          var field = _arr40[_i50];
           var raw = value[field];
           if (typeof raw !== "string" || raw.length === 0) {
             return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
@@ -26977,8 +27187,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             return failure("INVALID_REQUEST", "cropName \u5B58\u5728\u65F6\u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
           }
         }
-        for (var _i50 = 0, _arr40 = ["farmId", "farmDomainId", "adoptionBedId", "playerId"]; _i50 < _arr40.length; _i50++) {
-          var _field10 = _arr40[_i50];
+        for (var _i51 = 0, _arr41 = ["farmId", "farmDomainId", "adoptionBedId", "playerId"]; _i51 < _arr41.length; _i51++) {
+          var _field10 = _arr41[_i51];
           if (value[_field10] !== void 0) {
             var checked = validateUuidField(value[_field10], _field10);
             if (!checked.ok) return checked;
@@ -27047,8 +27257,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         if (value.relatedCareOrders !== void 0) {
           if (!Array.isArray(value.relatedCareOrders)) return failure("INVALID_REQUEST", "\u5173\u8054\u517B\u62A4\u8BA2\u5355\u65E0\u6548");
-          for (var _iterator79 = _createForOfIteratorHelperLoose(value.relatedCareOrders), _step79; !(_step79 = _iterator79()).done;) {
-            var item = _step79.value;
+          for (var _iterator78 = _createForOfIteratorHelperLoose(value.relatedCareOrders), _step78; !(_step78 = _iterator78()).done;) {
+            var item = _step78.value;
             if (!isPlainRecord(item) || !hasOnlyKeys(item, "orderId", "orderStatus", "taskId", "taskStatus", "serviceCaseIds")) return failure("INVALID_REQUEST", "\u5173\u8054\u517B\u62A4\u8BA2\u5355\u5B57\u6BB5\u65E0\u6548");
             var id5 = validateUuidField(item.orderId, "orderId");
             if (!id5.ok) return id5;
@@ -27059,8 +27269,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             }
             if (item.serviceCaseIds !== void 0) {
               if (!Array.isArray(item.serviceCaseIds) || new Set(item.serviceCaseIds).size !== item.serviceCaseIds.length) return failure("INVALID_REQUEST", "serviceCaseIds \u5FC5\u987B\u662F\u53BB\u91CD UUID \u6570\u7EC4");
-              for (var _iterator80 = _createForOfIteratorHelperLoose(item.serviceCaseIds), _step80; !(_step80 = _iterator80()).done;) {
-                var caseId = _step80.value;
+              for (var _iterator79 = _createForOfIteratorHelperLoose(item.serviceCaseIds), _step79; !(_step79 = _iterator79()).done;) {
+                var caseId = _step79.value;
                 var checked = validateUuidField(caseId, "serviceCaseIds");
                 if (!checked.ok) return checked;
               }
@@ -27077,12 +27287,12 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           var _checked11 = validateUuidField(value.withdrawnBy, "withdrawnBy");
           if (!_checked11.ok) return _checked11;
         }
-        for (var _i51 = 0, _arr41 = ["createdByName", "withdrawnByName"]; _i51 < _arr41.length; _i51++) {
-          var field = _arr41[_i51];
+        for (var _i52 = 0, _arr42 = ["createdByName", "withdrawnByName"]; _i52 < _arr42.length; _i52++) {
+          var field = _arr42[_i52];
           if (value[field] !== void 0 && (typeof value[field] !== "string" || value[field].length === 0)) return failure("INVALID_REQUEST", field + " \u65E0\u6548");
         }
-        for (var _i52 = 0, _arr42 = ["id", "realPlantingId", "createdBy"]; _i52 < _arr42.length; _i52++) {
-          var _field11 = _arr42[_i52];
+        for (var _i53 = 0, _arr43 = ["id", "realPlantingId", "createdBy"]; _i53 < _arr43.length; _i53++) {
+          var _field11 = _arr43[_i53];
           var _checked12 = validateUuidField(value[_field11], _field11);
           if (!_checked12.ok) return _checked12;
         }
@@ -27115,8 +27325,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.effectiveReason !== "string" || !ADMIN_SERVICE_ADVISORY_EFFECTIVE_REASONS.includes(value.effectiveReason)) {
           return failure("INVALID_REQUEST", "\u670D\u52A1\u5EFA\u8BAE\u751F\u6548\u6001\u539F\u56E0\u65E0\u6548");
         }
-        for (var _i53 = 0, _arr43 = ["quotedAt", "expiresAt", "createdAt"]; _i53 < _arr43.length; _i53++) {
-          var _field12 = _arr43[_i53];
+        for (var _i54 = 0, _arr44 = ["quotedAt", "expiresAt", "createdAt"]; _i54 < _arr44.length; _i54++) {
+          var _field12 = _arr44[_i54];
           var _checked13 = validateUtcIso(value[_field12], _field12);
           if (!_checked13.ok) return _checked13;
         }
@@ -27187,8 +27397,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!hasOnlyKeys(value, "id", "version", "farmId", "farmDomainId", "bedId", "target", "status", "plantingState", "adoptionId")) {
           return failure("INVALID_REQUEST", "\u5019\u9009\u5468\u671F\u5B57\u6BB5\u65E0\u6548");
         }
-        for (var _i54 = 0, _arr44 = ["id", "farmId", "farmDomainId", "bedId", "adoptionId"]; _i54 < _arr44.length; _i54++) {
-          var field = _arr44[_i54];
+        for (var _i55 = 0, _arr45 = ["id", "farmId", "farmDomainId", "bedId", "adoptionId"]; _i55 < _arr45.length; _i55++) {
+          var field = _arr45[_i55];
           if (typeof value[field] !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value[field])) {
             return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F UUID");
           }
@@ -27204,8 +27414,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.version !== "number" || !Number.isSafeInteger(value.version) || value.version < 1) {
           return failure("INVALID_REQUEST", "version \u5FC5\u987B\u662F \u22651 \u7684\u5B89\u5168\u6574\u6570");
         }
-        for (var _i55 = 0, _arr45 = ["status", "plantingState"]; _i55 < _arr45.length; _i55++) {
-          var _field13 = _arr45[_i55];
+        for (var _i56 = 0, _arr46 = ["status", "plantingState"]; _i56 < _arr46.length; _i56++) {
+          var _field13 = _arr46[_i56];
           if (typeof value[_field13] !== "string" || value[_field13].length === 0) {
             return failure("INVALID_REQUEST", _field13 + " \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
           }
@@ -27228,8 +27438,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function validateAdvisoryEvidenceIds(value) {
         if (!Array.isArray(value) || value.length > 12) return failure("INVALID_REQUEST", "\u5EFA\u8BAE\u7167\u7247\u5FC5\u987B\u662F\u6700\u591A 12 \u9879 UUID \u6570\u7EC4");
         var ids2 = [];
-        for (var _iterator81 = _createForOfIteratorHelperLoose(value), _step81; !(_step81 = _iterator81()).done;) {
-          var id5 = _step81.value;
+        for (var _iterator80 = _createForOfIteratorHelperLoose(value), _step80; !(_step80 = _iterator80()).done;) {
+          var id5 = _step80.value;
           var checked = validateUuidField(id5, "evidenceAssetIds");
           if (!checked.ok) return checked;
           if (ids2.includes(checked.value)) return failure("INVALID_REQUEST", "\u5EFA\u8BAE\u7167\u7247\u4E0D\u5F97\u91CD\u590D");
@@ -27293,8 +27503,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator82 = _createForOfIteratorHelperLoose(value.items), _step82; !(_step82 = _iterator82()).done;) {
-          var item = _step82.value;
+        for (var _iterator81 = _createForOfIteratorHelperLoose(value.items), _step81; !(_step81 = _iterator81()).done;) {
+          var item = _step81.value;
           var checked = validateAgreementSummary(item);
           if (!checked.ok) {
             return checked;
@@ -27383,8 +27593,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!Array.isArray(value.supportedFeatures)) {
           return failure("INVALID_REQUEST", "supportedFeatures \u5FC5\u987B\u662F\u6570\u7EC4");
         }
-        for (var _iterator83 = _createForOfIteratorHelperLoose(value.supportedFeatures), _step83; !(_step83 = _iterator83()).done;) {
-          var feature = _step83.value;
+        for (var _iterator82 = _createForOfIteratorHelperLoose(value.supportedFeatures), _step82; !(_step82 = _iterator82()).done;) {
+          var feature = _step82.value;
           if (typeof feature !== "string" || feature.length === 0) {
             return failure("INVALID_REQUEST", "supportedFeatures \u7684\u6210\u5458\u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
           }
@@ -27410,8 +27620,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value)) {
           return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F JSON \u5BF9\u8C61");
         }
-        for (var _i60 = 0, _Object$values3 = Object.values(value); _i60 < _Object$values3.length; _i60++) {
-          var flagValue = _Object$values3[_i60];
+        for (var _i61 = 0, _Object$values3 = Object.values(value); _i61 < _Object$values3.length; _i61++) {
+          var flagValue = _Object$values3[_i61];
           if (typeof flagValue !== "boolean") {
             return failure("INVALID_REQUEST", field + " \u7684\u53D6\u503C\u5FC5\u987B\u662F\u5E03\u5C14\u503C");
           }
@@ -27424,6 +27634,30 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         return success(value);
       }
+      var count2 = number2()["int"]().nonnegative();
+      var amount2 = string2().regex(/^\d+$/);
+      var response = strictObject({
+        from: iso_exports.datetime(),
+        to: iso_exports.datetime(),
+        gameFarmPlayers: count2,
+        adoptionFarmPlayers: count2,
+        sows: count2,
+        friendVisits: count2,
+        friendCare: count2,
+        friendSteals: count2,
+        harvests: count2,
+        sales: count2,
+        adoptionEvents: _array2(strictObject({
+          phase: string2().min(1),
+          count: count2
+        })),
+        wallet: _array2(strictObject({
+          currency: _enum(["coin", "diamond"]),
+          inflow: amount2,
+          outflow: amount2,
+          entries: count2
+        }))
+      });
       var ADMIN_PICKUP_CREDENTIAL_STATUSES = ["none", "active", "expired", "superseded", "redeemed"];
       function validateAdminPickupCredentialMeta(value) {
         if (!isPlainRecord(value)) return failure("INVALID_REQUEST", "\u51ED\u8BC1\u5143\u4FE1\u606F\u5FC5\u987B\u662F JSON \u5BF9\u8C61");
@@ -27435,8 +27669,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         var status2 = value.status;
         if (status2 === "none") {
-          for (var _i61 = 0, _arr49 = ["credentialGeneration", "issuedAt", "expiresAt", "configVersion", "keyId"]; _i61 < _arr49.length; _i61++) {
-            var key = _arr49[_i61];
+          for (var _i62 = 0, _arr50 = ["credentialGeneration", "issuedAt", "expiresAt", "configVersion", "keyId"]; _i62 < _arr50.length; _i62++) {
+            var key = _arr50[_i62];
             if (value[key] !== null) return failure("INVALID_REQUEST", "\u672A\u7B7E\u53D1\u51ED\u8BC1\u7684\u5143\u4FE1\u606F\u5FC5\u987B\u5168\u4E3A\u7A7A");
           }
           return success({
@@ -27692,8 +27926,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "key \u53EA\u80FD\u5305\u542B\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u70B9\u3001\u4E0B\u5212\u7EBF\u3001\u8FDE\u5B57\u7B26\u4E0E /\uFF08\u8DEF\u5F84\u5206\u9694\u7B26\uFF09;URL \u8BED\u4E49\u5B57\u7B26(? # % & = \u7B49)\u4E0E\u975E ASCII \u4E0D\u6536");
         }
         var segments = key.split("/");
-        for (var _iterator86 = _createForOfIteratorHelperLoose(segments), _step86; !(_step86 = _iterator86()).done;) {
-          var segment = _step86.value;
+        for (var _iterator85 = _createForOfIteratorHelperLoose(segments), _step85; !(_step85 = _iterator85()).done;) {
+          var segment = _step85.value;
           if (segment === "") {
             return failure("INVALID_REQUEST", "key \u7684\u8DEF\u5F84\u6BB5\u4E0D\u5F97\u4E3A\u7A7A(\u7981\u6B62 // \u4E0E\u7ED3\u5C3E /)");
           }
@@ -27729,7 +27963,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count2 = number2()["int"]().nonnegative().safe();
+      var count3 = number2()["int"]().nonnegative().safe();
       var seconds = number2()["int"]().nonnegative().safe();
       var rateBp = number2()["int"]().nonnegative().max(1e4).safe();
       var querySchema = object({
@@ -27740,14 +27974,14 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         return duration4 > 0 && duration4 <= MAX_WINDOW_MS;
       }, "\u5165\u7EC4\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
       var segmentBase = {
-        attempts: count2,
-        reachedLogin: count2,
-        loginResumed: count2,
-        admissionPassed: count2,
-        admissionNotRequired: count2,
-        reachedResources: count2,
-        reachedInteractive: count2,
-        /** ratesClosed=false 时为"截至当前未完成"(含观察中);true 时为超窗未完成终态。 */stalledBeyondWindow: count2,
+        attempts: count3,
+        reachedLogin: count3,
+        loginResumed: count3,
+        admissionPassed: count3,
+        admissionNotRequired: count3,
+        reachedResources: count3,
+        reachedInteractive: count3,
+        /** ratesClosed=false 时为"截至当前未完成"(含观察中);true 时为超窗未完成终态。 */stalledBeyondWindow: count3,
         startToInteractiveMedian: seconds.nullable(),
         startToInteractiveP95: seconds.nullable(),
         /** #1877:跨字段依序不变式破坏且可归因于部分上报时置位;该段人数不可信、速率不发布,前端诚实呈现。 */degraded: literal(true).optional()
@@ -27765,7 +27999,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         path: ["stalledBeyondWindow"]
       });
       var anonymousSegmentSchema = object(_extends({}, segmentBase, {
-        /** 同实例同时报告 success 与 resume 时也只计一次 success；旧响应不含此字段。 */loginSucceeded: count2.optional()
+        /** 同实例同时报告 success 与 resume 时也只计一次 success；旧响应不含此字段。 */loginSucceeded: count3.optional()
       })).strict().refine(function (value) {
         return (value.loginSucceeded === void 0 || value.loginSucceeded <= value.reachedLogin) && value.stalledBeyondWindow === value.attempts - value.reachedInteractive && (value.degraded === true || !adminFunnelEntryAnonymousOrderingBroken(value));
       }, {
@@ -27780,7 +28014,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }).strict();
       var failureEventsSchema = object({
         category: string2().min(1).max(32),
-        events: count2
+        events: count3
       }).strict();
       var responseSchema = object({
         from: timestamp,
@@ -27945,17 +28179,17 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             return failure("INVALID_REQUEST", "\u6258\u7BA1\u5B9E\u62CD\u6B21\u6570\u4E0D\u7B26\u5408\u6743\u76CA\u671F\u989D\u5EA6");
           }
         }
-        for (var _iterator87 = _createForOfIteratorHelperLoose(value.services), _step87; !(_step87 = _iterator87()).done;) {
-          var row = _step87.value;
+        for (var _iterator86 = _createForOfIteratorHelperLoose(value.services), _step86; !(_step86 = _iterator86()).done;) {
+          var row = _step86.value;
           if (!isPlainRecord(row) || !hasOnlyKeys(row, "selection", "limit", "reserved", "consumed", "remaining") || !validateCareServiceSelection(row.selection).ok) return failure("INVALID_REQUEST", "\u6258\u7BA1\u670D\u52A1\u4F7F\u7528\u91CF\u65E0\u6548");
-          for (var _i62 = 0, _arr50 = ["reserved", "consumed"]; _i62 < _arr50.length; _i62++) {
-            var key = _arr50[_i62];
+          for (var _i63 = 0, _arr51 = ["reserved", "consumed"]; _i63 < _arr51.length; _i63++) {
+            var key = _arr51[_i63];
             if (typeof row[key] !== "number" || !Number.isSafeInteger(row[key]) || row[key] < 0) return failure("INVALID_REQUEST", "\u6258\u7BA1\u6B21\u6570\u5FC5\u987B\u4E3A\u975E\u8D1F\u6574\u6570");
           }
           if (!(row.limit === null && row.remaining === null) && (typeof row.limit !== "number" || !Number.isSafeInteger(row.limit) || row.limit < 1 || typeof row.remaining !== "number" || !Number.isSafeInteger(row.remaining) || row.remaining < 0 || row.reserved + row.consumed + row.remaining !== row.limit)) return failure("INVALID_REQUEST", "\u6258\u7BA1\u670D\u52A1\u6B21\u6570\u4E0D\u5B88\u6052");
         }
-        for (var _iterator88 = _createForOfIteratorHelperLoose(value.tasks), _step88; !(_step88 = _iterator88()).done;) {
-          var _row = _step88.value;
+        for (var _iterator87 = _createForOfIteratorHelperLoose(value.tasks), _step87; !(_step87 = _iterator87()).done;) {
+          var _row = _step87.value;
           if (!isPlainRecord(_row) || !hasOnlyKeys(_row, "usageId", "taskId", "status") || typeof _row.usageId !== "string" || !uuid9.test(_row.usageId) || typeof _row.taskId !== "string" || !uuid9.test(_row.taskId) || !["reserved", "consumed", "released"].includes(String(_row.status))) return failure("INVALID_REQUEST", "\u6258\u7BA1\u4EFB\u52A1\u4F7F\u7528\u91CF\u65E0\u6548");
         }
         return success(value);
@@ -27996,8 +28230,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "items", "nextCursor") || !Array.isArray(value.items) || value.items.length > 100) return failure("INVALID_REQUEST", "\u6536\u8D2D\u7533\u8BF7\u5217\u8868\u54CD\u5E94\u65E0\u6548");
         if (value.nextCursor !== void 0 && (typeof value.nextCursor !== "string" || value.nextCursor.length < 1 || value.nextCursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value.nextCursor))) return failure("INVALID_REQUEST", "\u54CD\u5E94\u6E38\u6807\u65E0\u6548");
         var rows = [];
-        for (var _iterator89 = _createForOfIteratorHelperLoose(value.items), _step89; !(_step89 = _iterator89()).done;) {
-          var item = _step89.value;
+        for (var _iterator88 = _createForOfIteratorHelperLoose(value.items), _step88; !(_step88 = _iterator88()).done;) {
+          var item = _step88.value;
           var parsed = validatePlayerMarketBuybackQuote(item);
           if (!parsed.ok) return parsed;
           rows.push(parsed.value);
@@ -28018,19 +28252,19 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "refundId", "orderId", "status", "reviewStatus", "cashAmountFen", "diamondAmount", "reason", "version", "createdAt", "updatedAt", "completedAt")) {
           return failure("INVALID_REQUEST", "\u9000\u6B3E\u72B6\u6001\u542B\u672A\u77E5\u5B57\u6BB5\u6216\u7F3A\u5C11\u5FC5\u9700\u5B57\u6BB5");
         }
-        for (var _i63 = 0, _arr51 = ["refundId", "orderId"]; _i63 < _arr51.length; _i63++) {
-          var key = _arr51[_i63];
+        for (var _i64 = 0, _arr52 = ["refundId", "orderId"]; _i64 < _arr52.length; _i64++) {
+          var key = _arr52[_i64];
           if (typeof value[key] !== "string" || !UUID_PATTERN4.test(value[key])) return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F UUID \u5B57\u7B26\u4E32");
         }
         if (typeof value.status !== "string" || !REFUND_STATUSES.includes(value.status)) return failure("INVALID_REQUEST", "status \u4E0D\u5C5E\u4E8E\u9000\u6B3E\u72B6\u6001\u8BCD\u8868");
         if (typeof value.reviewStatus !== "string" || !REVIEW_STATUSES.includes(value.reviewStatus)) return failure("INVALID_REQUEST", "reviewStatus \u4E0D\u5C5E\u4E8E\u5BA1\u6838\u72B6\u6001\u8BCD\u8868");
-        for (var _i64 = 0, _arr52 = ["cashAmountFen", "diamondAmount"]; _i64 < _arr52.length; _i64++) {
-          var _key26 = _arr52[_i64];
+        for (var _i65 = 0, _arr53 = ["cashAmountFen", "diamondAmount"]; _i65 < _arr53.length; _i65++) {
+          var _key26 = _arr53[_i65];
           if (typeof value[_key26] !== "string" || !isValidNonNegativeIntegerString(value[_key26])) return failure("INVALID_REQUEST", _key26 + " \u5FC5\u987B\u662F\u975E\u8D1F\u5341\u8FDB\u5236\u6574\u6570\u5B57\u7B26\u4E32");
         }
         if (typeof value.reason !== "string" || typeof value.version !== "number" || !Number.isInteger(value.version) || value.version < 1) return failure("INVALID_REQUEST", "reason \u6216 version \u5F62\u6001\u975E\u6CD5");
-        for (var _i65 = 0, _arr53 = ["createdAt", "updatedAt"]; _i65 < _arr53.length; _i65++) {
-          var _key27 = _arr53[_i65];
+        for (var _i66 = 0, _arr54 = ["createdAt", "updatedAt"]; _i66 < _arr54.length; _i66++) {
+          var _key27 = _arr54[_i66];
           if (!isCanonicalUtcIso(value[_key27])) return failure("INVALID_REQUEST", _key27 + " \u5FC5\u987B\u662F UTC ISO \u65F6\u95F4");
         }
         if (value.completedAt !== void 0 && !isCanonicalUtcIso(value.completedAt)) return failure("INVALID_REQUEST", "completedAt \u5FC5\u987B\u662F UTC ISO \u65F6\u95F4");
@@ -28093,8 +28327,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "validation \u53EA\u5141\u8BB8 minLength\u3001maxLength\u3001minSelections\u3001maxSelections \u5B57\u6BB5,\u4E14\u81F3\u5C11\u4E00\u9879");
         }
         var result = {};
-        for (var _i66 = 0, _arr54 = ["minLength", "maxLength", "minSelections", "maxSelections"]; _i66 < _arr54.length; _i66++) {
-          var key = _arr54[_i66];
+        for (var _i67 = 0, _arr55 = ["minLength", "maxLength", "minSelections", "maxSelections"]; _i67 < _arr55.length; _i67++) {
+          var key = _arr55[_i67];
           if (!(key in value)) {
             continue;
           }
@@ -28153,8 +28387,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           }
           var options2 = [];
           var seen = /* @__PURE__ */new Set();
-          for (var _iterator90 = _createForOfIteratorHelperLoose(value.options), _step90; !(_step90 = _iterator90()).done;) {
-            var option = _step90.value;
+          for (var _iterator89 = _createForOfIteratorHelperLoose(value.options), _step89; !(_step89 = _iterator89()).done;) {
+            var option = _step89.value;
             var checked = validateSurveyQuestionOption(option);
             if (!checked.ok) {
               return checked;
@@ -28215,8 +28449,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         var questions = [];
         var seen = /* @__PURE__ */new Set();
-        for (var _iterator91 = _createForOfIteratorHelperLoose(value.questions), _step91; !(_step91 = _iterator91()).done;) {
-          var question = _step91.value;
+        for (var _iterator90 = _createForOfIteratorHelperLoose(value.questions), _step90; !(_step90 = _iterator90()).done;) {
+          var question = _step90.value;
           var checked = validateSurveySchemaQuestion(question);
           if (!checked.ok) {
             return checked;
@@ -28238,8 +28472,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           questions: questions,
           reward: reward3.value
         };
-        for (var _i67 = 0, _arr55 = ["startsAt", "endsAt"]; _i67 < _arr55.length; _i67++) {
-          var key = _arr55[_i67];
+        for (var _i68 = 0, _arr56 = ["startsAt", "endsAt"]; _i68 < _arr56.length; _i68++) {
+          var key = _arr56[_i68];
           if (key in value) {
             var raw = value[key];
             if (typeof raw !== "string" || raw.length === 0) {
@@ -28272,8 +28506,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           name: value.name,
           version: value.version
         };
-        for (var _i68 = 0, _arr56 = ["startsAt", "endsAt"]; _i68 < _arr56.length; _i68++) {
-          var key = _arr56[_i68];
+        for (var _i69 = 0, _arr57 = ["startsAt", "endsAt"]; _i69 < _arr57.length; _i69++) {
+          var key = _arr57[_i69];
           if (key in value) {
             var raw = value[key];
             if (typeof raw !== "string" || raw.length === 0) {
@@ -28295,8 +28529,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator92 = _createForOfIteratorHelperLoose(value.items), _step92; !(_step92 = _iterator92()).done;) {
-          var item = _step92.value;
+        for (var _iterator91 = _createForOfIteratorHelperLoose(value.items), _step91; !(_step91 = _iterator91()).done;) {
+          var item = _step91.value;
           var checked = validateSurveyEligibleItem(item);
           if (!checked.ok) {
             return checked;
@@ -28312,8 +28546,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "\u95EE\u5377\u6E05\u5355\u5FC5\u987B\u4E14\u4EC5\u5305\u542B items \u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator93 = _createForOfIteratorHelperLoose(value.items), _step93; !(_step93 = _iterator93()).done;) {
-          var raw = _step93.value;
+        for (var _iterator92 = _createForOfIteratorHelperLoose(value.items), _step92; !(_step92 = _iterator92()).done;) {
+          var raw = _step92.value;
           if (!isPlainRecord(raw) || typeof raw.completed !== "boolean") {
             return failure("INVALID_REQUEST", "\u95EE\u5377\u5B8C\u6210\u72B6\u6001\u5FC5\u987B\u662F\u5E03\u5C14\u503C");
           }
@@ -28868,7 +29102,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.token !== "string" || value.token.length === 0) {
           return failure("INVALID_REQUEST", "token \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
         }
-        var response = {
+        var response2 = {
           token: value.token
         };
         if ("session" in value) {
@@ -28876,9 +29110,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (!session.ok) {
             return session;
           }
-          response.session = session.value;
+          response2.session = session.value;
         }
-        return success(response);
+        return success(response2);
       }
       function validateWechatAuthResponse(value) {
         if (!isPlainRecord(value)) {
@@ -28894,7 +29128,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!player.ok) {
           return player;
         }
-        var response = {
+        var response2 = {
           token: value.token,
           player: player.value
         };
@@ -28903,9 +29137,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (!session.ok) {
             return session;
           }
-          response.session = session.value;
+          response2.session = session.value;
         }
-        return success(response);
+        return success(response2);
       }
       function validateHttpErrorEnvelope(value) {
         if (!isPlainRecord(value)) {
@@ -28965,8 +29199,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function validateMarketCatalogPage(value) {
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "items", "nextCursor") || !Array.isArray(value.items) || value.items.length > 100 || value.nextCursor !== void 0 && (typeof value.nextCursor !== "string" || value.nextCursor.length < 1 || value.nextCursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value.nextCursor))) return failure("INVALID_REQUEST", "\u5E02\u573A\u76EE\u5F55\u5206\u9875\u54CD\u5E94\u65E0\u6548");
         var items = [];
-        for (var _iterator96 = _createForOfIteratorHelperLoose(value.items), _step96; !(_step96 = _iterator96()).done;) {
-          var item = _step96.value;
+        for (var _iterator95 = _createForOfIteratorHelperLoose(value.items), _step95; !(_step95 = _iterator95()).done;) {
+          var item = _step95.value;
           var parsed = validateMarketCatalogProduct(item);
           if (!parsed.ok) return parsed;
           items.push(parsed.value);
@@ -29046,8 +29280,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator97 = _createForOfIteratorHelperLoose(value.items), _step97; !(_step97 = _iterator97()).done;) {
-          var item = _step97.value;
+        for (var _iterator96 = _createForOfIteratorHelperLoose(value.items), _step96; !(_step96 = _iterator96()).done;) {
+          var item = _step96.value;
           var checked = validateOrderItemView(item);
           if (!checked.ok) {
             return checked;
@@ -29058,8 +29292,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "payments \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var payments = [];
-        for (var _iterator98 = _createForOfIteratorHelperLoose(value.payments), _step98; !(_step98 = _iterator98()).done;) {
-          var payment = _step98.value;
+        for (var _iterator97 = _createForOfIteratorHelperLoose(value.payments), _step97; !(_step97 = _iterator97()).done;) {
+          var payment = _step97.value;
           var _checked17 = validateOrderPaymentView(payment);
           if (!_checked17.ok) {
             return _checked17;
@@ -29080,8 +29314,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "refunds \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var refunds = [];
-        for (var _iterator99 = _createForOfIteratorHelperLoose(value.refunds), _step99; !(_step99 = _iterator99()).done;) {
-          var refund = _step99.value;
+        for (var _iterator98 = _createForOfIteratorHelperLoose(value.refunds), _step98; !(_step98 = _iterator98()).done;) {
+          var refund = _step98.value;
           if (!isPlainRecord(refund) || !hasOnlyKeys(refund, "refundId", "status", "reason") || !isNonEmptyString(refund.refundId) || !isNonEmptyString(refund.status) || typeof refund.reason !== "string") {
             return failure("INVALID_REQUEST", "refunds \u6761\u76EE\u5F62\u6001\u975E\u6CD5");
           }
@@ -29240,8 +29474,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!hasOnlyKeys(value, "farmId", "domainId", "farmCode", "areaM2", "bedCount", "farmName", "farmOrdinal", "domainName", "contractAreaM2")) {
           return failure("INVALID_REQUEST", "Farm \u6458\u8981\u53EA\u5141\u8BB8 farmId\u3001domainId\u3001farmCode\u3001areaM2\u3001bedCount \u5B57\u6BB5");
         }
-        for (var _i70 = 0, _arr58 = ["farmName", "domainName"]; _i70 < _arr58.length; _i70++) {
-          var key = _arr58[_i70];
+        for (var _i71 = 0, _arr59 = ["farmName", "domainName"]; _i71 < _arr59.length; _i71++) {
+          var key = _arr59[_i71];
           if (key in value && (typeof value[key] !== "string" || !value[key].trim() || [].concat(value[key]).length > 280)) return failure("INVALID_REQUEST", key + " \u975E\u6CD5");
         }
         if ("farmOrdinal" in value && (!Number.isSafeInteger(value.farmOrdinal) || value.farmOrdinal < 1)) return failure("INVALID_REQUEST", "farmOrdinal \u5FC5\u987B\u662F\u6B63\u6574\u6570");
@@ -29293,8 +29527,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator100 = _createForOfIteratorHelperLoose(value.items), _step100; !(_step100 = _iterator100()).done;) {
-          var item = _step100.value;
+        for (var _iterator99 = _createForOfIteratorHelperLoose(value.items), _step99; !(_step99 = _iterator99()).done;) {
+          var item = _step99.value;
           var checked = validatePlayerFarmSummary(item);
           if (!checked.ok) {
             return checked;
@@ -29457,15 +29691,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "beds \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var beds3 = [];
-        for (var _iterator101 = _createForOfIteratorHelperLoose(value.beds), _step101; !(_step101 = _iterator101()).done;) {
-          var bed3 = _step101.value;
+        for (var _iterator100 = _createForOfIteratorHelperLoose(value.beds), _step100; !(_step100 = _iterator100()).done;) {
+          var bed3 = _step100.value;
           var _checked18 = validatePlayerFarmLayoutBed(bed3);
           if (!_checked18.ok) {
             return _checked18;
           }
           beds3.push(_checked18.value);
         }
-        var response = {
+        var response2 = {
           farmId: farmId.value,
           layoutRevision: value.layoutRevision,
           effectiveAt: effectiveAt.value,
@@ -29475,7 +29709,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (typeof value.displaySlotsPerPage !== "number" || !Number.isSafeInteger(value.displaySlotsPerPage) || value.displaySlotsPerPage < 1) {
             return failure("INVALID_REQUEST", "displaySlotsPerPage \u5FC5\u987B\u662F\u4E0D\u5C0F\u4E8E 1 \u7684\u5B89\u5168\u6574\u6570");
           }
-          response.displaySlotsPerPage = value.displaySlotsPerPage;
+          response2.displaySlotsPerPage = value.displaySlotsPerPage;
         }
         if ("lockedSlotNos" in value) {
           if (!Array.isArray(value.lockedSlotNos)) {
@@ -29483,15 +29717,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           }
           var lockedSlotNos = [];
           var previous = 0;
-          for (var _iterator102 = _createForOfIteratorHelperLoose(value.lockedSlotNos), _step102; !(_step102 = _iterator102()).done;) {
-            var slotNo = _step102.value;
+          for (var _iterator101 = _createForOfIteratorHelperLoose(value.lockedSlotNos), _step101; !(_step101 = _iterator101()).done;) {
+            var slotNo = _step101.value;
             if (typeof slotNo !== "number" || !Number.isSafeInteger(slotNo) || slotNo < 1 || slotNo <= previous) {
               return failure("INVALID_REQUEST", "lockedSlotNos \u5FC5\u987B\u662F\u4E0D\u5C0F\u4E8E 1 \u4E14\u4E25\u683C\u5347\u5E8F\u7684\u6574\u6570\u6570\u7EC4");
             }
             lockedSlotNos.push(slotNo);
             previous = slotNo;
           }
-          response.lockedSlotNos = lockedSlotNos;
+          response2.lockedSlotNos = lockedSlotNos;
         }
         if ("pendingSeedBedIds" in value) {
           if (!Array.isArray(value.pendingSeedBedIds)) {
@@ -29502,8 +29736,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           }));
           var seen = /* @__PURE__ */new Set();
           var pendingSeedBedIds = [];
-          for (var _iterator103 = _createForOfIteratorHelperLoose(value.pendingSeedBedIds), _step103; !(_step103 = _iterator103()).done;) {
-            var bedId = _step103.value;
+          for (var _iterator102 = _createForOfIteratorHelperLoose(value.pendingSeedBedIds), _step102; !(_step102 = _iterator102()).done;) {
+            var bedId = _step102.value;
             var checked = validateUuid5(bedId, "pendingSeedBedIds");
             if (!checked.ok) return checked;
             var key = checked.value.toLowerCase();
@@ -29513,9 +29747,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             seen.add(key);
             pendingSeedBedIds.push(checked.value);
           }
-          response.pendingSeedBedIds = pendingSeedBedIds;
+          response2.pendingSeedBedIds = pendingSeedBedIds;
         }
-        return success(response);
+        return success(response2);
       }
       function validatePlayerPlantingRequestHistoryItem(value) {
         if (!isPlainRecord(value)) {
@@ -29697,8 +29931,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "skus \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var skus = [];
-        for (var _iterator104 = _createForOfIteratorHelperLoose(value.skus), _step104; !(_step104 = _iterator104()).done;) {
-          var row = _step104.value;
+        for (var _iterator103 = _createForOfIteratorHelperLoose(value.skus), _step103; !(_step103 = _iterator103()).done;) {
+          var row = _step103.value;
           var checked = validatePlayerFarmRenewalSkuOption(row);
           if (!checked.ok) {
             return checked;
@@ -29725,8 +29959,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator105 = _createForOfIteratorHelperLoose(value.items), _step105; !(_step105 = _iterator105()).done;) {
-          var row = _step105.value;
+        for (var _iterator104 = _createForOfIteratorHelperLoose(value.items), _step104; !(_step104 = _iterator104()).done;) {
+          var row = _step104.value;
           var checked = validatePlayerFarmRenewalOptionItem(row);
           if (!checked.ok) {
             return checked;
@@ -29991,14 +30225,14 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "tasks \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var tasks = [];
-        for (var _iterator106 = _createForOfIteratorHelperLoose(value.tasks), _step106; !(_step106 = _iterator106()).done;) {
-          var item = _step106.value;
+        for (var _iterator105 = _createForOfIteratorHelperLoose(value.tasks), _step105; !(_step105 = _iterator105()).done;) {
+          var item = _step105.value;
           var checked = validatePlotOperatorTask(item);
           if (!checked.ok) return checked;
           tasks.push(checked.value);
         }
-        for (var _i71 = 0, _arr59 = ["domainName", "cropName", "currentStage"]; _i71 < _arr59.length; _i71++) {
-          var key = _arr59[_i71];
+        for (var _i72 = 0, _arr60 = ["domainName", "cropName", "currentStage"]; _i72 < _arr60.length; _i72++) {
+          var key = _arr60[_i72];
           if (value[key] !== void 0 && (typeof value[key] !== "string" || !value[key])) return failure("INVALID_REQUEST", "\u5730\u5757\u4FE1\u606F\u65E0\u6548");
         }
         return success(_extends({}, details != null && details.ok ? {
@@ -30179,8 +30413,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "photos \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var photos = [];
-        for (var _iterator107 = _createForOfIteratorHelperLoose(value.photos), _step107; !(_step107 = _iterator107()).done;) {
-          var photo = _step107.value;
+        for (var _iterator106 = _createForOfIteratorHelperLoose(value.photos), _step106; !(_step106 = _iterator106()).done;) {
+          var photo = _step106.value;
           var checked = validatePlayerPlantingPhotoEssential(photo);
           if (!checked.ok) {
             return checked;
@@ -30360,8 +30594,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value) || !hasOnlyKeys.apply(void 0, [value].concat(baseKeys, ["delivery", "taskId"])) || baseKeys.some(function (key) {
           return !Object.hasOwn(value, key);
         })) return failure("INVALID_REQUEST", "\u517B\u62A4\u8BB0\u5F55\u5B57\u6BB5\u65E0\u6548");
-        for (var _i72 = 0, _arr60 = ["orderId", "farmId", "adoptionBedId", "realPlantingId"]; _i72 < _arr60.length; _i72++) {
-          var key = _arr60[_i72];
+        for (var _i73 = 0, _arr61 = ["orderId", "farmId", "adoptionBedId", "realPlantingId"]; _i73 < _arr61.length; _i73++) {
+          var key = _arr61[_i73];
           if (!validateUuid7(value[key], key).ok) return failure("INVALID_REQUEST", "\u517B\u62A4\u8BB0\u5F55\u6807\u8BC6\u65E0\u6548");
         }
         if (value.advisoryId !== null && !validateUuid7(value.advisoryId, "advisoryId").ok) return failure("INVALID_REQUEST", "\u5EFA\u8BAE\u6807\u8BC6\u65E0\u6548");
@@ -30398,8 +30632,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (value.evidenceAssetIds !== void 0 && (!Array.isArray(value.evidenceAssetIds) || value.evidenceAssetIds.length > 12 || new Set(value.evidenceAssetIds).size !== value.evidenceAssetIds.length || value.evidenceAssetIds.some(function (id5) {
           return typeof id5 !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id5);
         }))) return failure("INVALID_REQUEST", "\u5EFA\u8BAE\u7167\u7247\u65E0\u6548");
-        for (var _i73 = 0, _arr61 = ["id", "realPlantingId"]; _i73 < _arr61.length; _i73++) {
-          var field = _arr61[_i73];
+        for (var _i74 = 0, _arr62 = ["id", "realPlantingId"]; _i74 < _arr62.length; _i74++) {
+          var field = _arr62[_i74];
           if (typeof value[field] !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value[field])) {
             return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F UUID");
           }
@@ -30423,8 +30657,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.effectiveReason !== "string" || !ADMIN_SERVICE_ADVISORY_EFFECTIVE_REASONS.includes(value.effectiveReason)) {
           return failure("INVALID_REQUEST", "\u670D\u52A1\u5EFA\u8BAE\u751F\u6548\u6001\u539F\u56E0\u65E0\u6548");
         }
-        for (var _i74 = 0, _arr62 = ["quotedAt", "expiresAt", "createdAt"]; _i74 < _arr62.length; _i74++) {
-          var _field14 = _arr62[_i74];
+        for (var _i75 = 0, _arr63 = ["quotedAt", "expiresAt", "createdAt"]; _i75 < _arr63.length; _i75++) {
+          var _field14 = _arr63[_i75];
           if (typeof value[_field14] !== "string" || !Number.isFinite(Date.parse(value[_field14])) || new Date(value[_field14]).toISOString() !== value[_field14]) {
             return failure("INVALID_REQUEST", _field14 + " \u5FC5\u987B\u662F UTC ISO \u65F6\u95F4");
           }
@@ -30471,8 +30705,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.cropCode !== "string" || value.cropCode.length === 0 || value.cropCode.length > 64) return failure("INVALID_REQUEST", "cropCode \u65E0\u6548");
         if (value.cropName !== void 0 && (typeof value.cropName !== "string" || value.cropName.length === 0 || value.cropName.length > 64)) return failure("INVALID_REQUEST", "cropName \u65E0\u6548");
         if (!Array.isArray(value.methods) || value.methods.length === 0 || value.methods.length > 4) return failure("INVALID_REQUEST", "methods \u65E0\u6548");
-        for (var _iterator108 = _createForOfIteratorHelperLoose(value.methods), _step108; !(_step108 = _iterator108()).done;) {
-          var item = _step108.value;
+        for (var _iterator107 = _createForOfIteratorHelperLoose(value.methods), _step107; !(_step107 = _iterator107()).done;) {
+          var item = _step107.value;
           if (!isPlainRecord(item) || !hasOnlyKeys(item, "method", "label", "feeFen", "available", "unavailableReason")) return failure("INVALID_REQUEST", "methods \u6761\u76EE\u5B57\u6BB5\u65E0\u6548");
           if (item.method !== "pickup" && item.method !== "express") return failure("INVALID_REQUEST", "methods \u6761\u76EE\u65B9\u5F0F\u65E0\u6548");
           if (typeof item.label !== "string" || item.label.length === 0 || item.label.length > 32) return failure("INVALID_REQUEST", "methods \u6761\u76EE\u6807\u7B7E\u65E0\u6548");
@@ -30482,8 +30716,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (item.available && item.unavailableReason !== void 0) return failure("INVALID_REQUEST", "\u53EF\u7528\u7684\u65B9\u5F0F\u4E0D\u5E94\u5E26\u4E0D\u53EF\u7528\u539F\u56E0");
         }
         if (!Array.isArray(value.portions) || value.portions.length > 12) return failure("INVALID_REQUEST", "portions \u65E0\u6548");
-        for (var _iterator109 = _createForOfIteratorHelperLoose(value.portions), _step109; !(_step109 = _iterator109()).done;) {
-          var _item2 = _step109.value;
+        for (var _iterator108 = _createForOfIteratorHelperLoose(value.portions), _step108; !(_step108 = _iterator108()).done;) {
+          var _item2 = _step108.value;
           if (!isPlainRecord(_item2) || !hasOnlyKeys(_item2, "key", "label", "note")) return failure("INVALID_REQUEST", "\u4EFD\u6570\u9009\u9879\u5B57\u6BB5\u65E0\u6548");
           if (typeof _item2.key !== "string" || !/^[a-z0-9_-]{1,64}$/.test(_item2.key)) return failure("INVALID_REQUEST", "\u4EFD\u6570\u7F16\u7801\u65E0\u6548");
           if (typeof _item2.label !== "string" || _item2.label.length === 0 || _item2.label.length > 64) return failure("INVALID_REQUEST", "\u4EFD\u6570\u540D\u79F0\u65E0\u6548");
@@ -30570,8 +30804,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.season !== "string" || !["spring", "summer", "autumn", "winter"].includes(value.season)) {
           return failure("INVALID_REQUEST", "season \u5FC5\u987B\u662F spring / summer / autumn / winter");
         }
-        for (var _i75 = 0, _arr63 = ["seasonStartMonth", "seasonEndMonth", "estimatedMinDays", "estimatedMaxDays"]; _i75 < _arr63.length; _i75++) {
-          var field = _arr63[_i75];
+        for (var _i76 = 0, _arr64 = ["seasonStartMonth", "seasonEndMonth", "estimatedMinDays", "estimatedMaxDays"]; _i76 < _arr64.length; _i76++) {
+          var field = _arr64[_i76];
           if (typeof value[field] !== "number" || !Number.isSafeInteger(value[field]) || value[field] < 1) {
             return failure("INVALID_REQUEST", field + " \u5FC5\u987B\u662F\u4E0D\u5C0F\u4E8E 1 \u7684\u5B89\u5168\u6574\u6570");
           }
@@ -30618,8 +30852,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "plans \u5FC5\u987B\u662F\u79CD\u690D\u65B9\u6848\u6761\u76EE\u6570\u7EC4");
         }
         var plans = [];
-        for (var _iterator110 = _createForOfIteratorHelperLoose(value.plans), _step110; !(_step110 = _iterator110()).done;) {
-          var plan = _step110.value;
+        for (var _iterator109 = _createForOfIteratorHelperLoose(value.plans), _step109; !(_step109 = _iterator109()).done;) {
+          var plan = _step109.value;
           var checked = validatePlayerPlantingPlanItem(plan);
           if (!checked.ok) {
             return checked;
@@ -30665,8 +30899,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (window.value !== null && (!Number.isFinite(Date.parse(window.value.from)) || !Number.isFinite(Date.parse(window.value.to)))) return failure("INVALID_REQUEST", "\u9884\u8BA1\u91C7\u6536\u533A\u95F4\u65F6\u95F4\u65E0\u6548");
         if (!Array.isArray(value.adjustments) || value.adjustments.length > PAGINATION_MAX_LIMIT) return failure("INVALID_REQUEST", "\u65B9\u6848\u8C03\u6574\u5217\u8868\u65E0\u6548");
         var adjustments = [];
-        for (var _iterator111 = _createForOfIteratorHelperLoose(value.adjustments), _step111; !(_step111 = _iterator111()).done;) {
-          var row = _step111.value;
+        for (var _iterator110 = _createForOfIteratorHelperLoose(value.adjustments), _step110; !(_step110 = _iterator110()).done;) {
+          var row = _step110.value;
           if (!isPlainRecord(row) || !hasExactKeys(row, "id", "reason", "createdAt", "previousSnapshot", "nextSnapshot") || typeof row.id !== "string" || !PLAYER_FARMING_PLAN_ID_PATTERN.test(row.id) || typeof row.reason !== "string" || row.reason.trim().length === 0 || row.reason.length > 500 || typeof row.createdAt !== "string" || !Number.isFinite(Date.parse(row.createdAt))) return failure("INVALID_REQUEST", "\u65B9\u6848\u8C03\u6574\u6761\u76EE\u65E0\u6548");
           var previous = validateRealPlantingPlanSnapshot(row.previousSnapshot);
           if (!previous.ok) return previous;
@@ -30736,7 +30970,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "\u9996\u8D2D\u4F53\u9A8C\u8BE6\u60C5\u5B57\u6BB5\u4E0D\u6B63\u786E");
         }
         var _loop12 = function _loop12() {
-            var bed3 = _step112.value;
+            var bed3 = _step111.value;
             if (!isPlainRecord(bed3) || !hasOnlyKeys(bed3, "bedId", "bedCode", "plantingId", "status", "harvestedQuantityKg", "plantedAt", "cropName", "expectedHarvestFrom", "expectedHarvestUntil", "harvestWindowSource") || bed3.cropName !== void 0 && (experience.mode !== "flexible" || typeof bed3.cropName !== "string" || bed3.cropName.length === 0) || typeof bed3.bedId !== "string" || !uuid14.test(bed3.bedId) || typeof bed3.bedCode !== "string" || bed3.plantingId !== null && (typeof bed3.plantingId !== "string" || !uuid14.test(bed3.plantingId)) || !["waiting", "growing", "harvestable", "harvested", "exception"].includes(String(bed3.status)) || bed3.harvestedQuantityKg !== null && (typeof bed3.harvestedQuantityKg !== "string" || !/^\d+(?:\.\d+)?$/.test(bed3.harvestedQuantityKg)) || !["plantedAt", "expectedHarvestFrom", "expectedHarvestUntil"].every(function (key) {
               return bed3[key] === void 0 || typeof bed3[key] === "string" && Number.isFinite(Date.parse(bed3[key]));
             }) || bed3.harvestWindowSource !== void 0 && !["order", "actual-sow"].includes(String(bed3.harvestWindowSource))) {
@@ -30746,7 +30980,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             }
           },
           _ret5;
-        for (var _iterator112 = _createForOfIteratorHelperLoose(experience.beds), _step112; !(_step112 = _iterator112()).done;) {
+        for (var _iterator111 = _createForOfIteratorHelperLoose(experience.beds), _step111; !(_step111 = _iterator111()).done;) {
           _ret5 = _loop12();
           if (_ret5) return _ret5.v;
         }
@@ -30787,8 +31021,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "pricingVersion \u5FC5\u987B\u643A\u5E26 skus \u6570\u7EC4");
         }
         var skus = [];
-        for (var _iterator113 = _createForOfIteratorHelperLoose(pv.skus), _step113; !(_step113 = _iterator113()).done;) {
-          var row = _step113.value;
+        for (var _iterator112 = _createForOfIteratorHelperLoose(pv.skus), _step112; !(_step112 = _iterator112()).done;) {
+          var row = _step112.value;
           if (!isPlainRecord(row) || !hasOnlyKeys(row, "skuId", "version")) {
             return failure("INVALID_REQUEST", "pricingVersion.skus \u884C\u53EA\u5141\u8BB8 skuId\u3001version \u5B57\u6BB5");
           }
@@ -30803,8 +31037,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             version: row.version
           });
         }
-        for (var _i76 = 0, _arr64 = ["diamondFenPerUnit", "eligibleAmountFen", "grossAmountFen", "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen"]; _i76 < _arr64.length; _i76++) {
-          var key = _arr64[_i76];
+        for (var _i77 = 0, _arr65 = ["diamondFenPerUnit", "eligibleAmountFen", "grossAmountFen", "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen"]; _i77 < _arr65.length; _i77++) {
+          var key = _arr65[_i77];
           if (typeof value[key] !== "string" || !isValidNonNegativeIntegerString(value[key])) {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u8D1F\u5341\u8FDB\u5236\u6574\u6570\u5B57\u7B26\u4E32");
           }
@@ -30813,8 +31047,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "lineBreakdown \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var lineBreakdown = [];
-        for (var _iterator114 = _createForOfIteratorHelperLoose(value.lineBreakdown), _step114; !(_step114 = _iterator114()).done;) {
-          var _row2 = _step114.value;
+        for (var _iterator113 = _createForOfIteratorHelperLoose(value.lineBreakdown), _step113; !(_step113 = _iterator113()).done;) {
+          var _row2 = _step113.value;
           if (!isPlainRecord(_row2) || !hasOnlyKeys(_row2, "referenceId", "quantity", "unitPriceFen", "grossFen", "discountFen", "payableFen")) {
             return failure("INVALID_REQUEST", "\u62A5\u4EF7\u660E\u7EC6\u884C\u53EA\u5141\u8BB8 referenceId\u3001quantity\u3001unitPriceFen\u3001grossFen\u3001discountFen\u3001payableFen \u5B57\u6BB5");
           }
@@ -30824,8 +31058,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (typeof _row2.quantity !== "number" || !Number.isInteger(_row2.quantity) || _row2.quantity < 1) {
             return failure("INVALID_REQUEST", "\u660E\u7EC6\u884C quantity \u5FC5\u987B\u662F >= 1 \u7684\u6574\u6570");
           }
-          for (var _i77 = 0, _arr65 = ["unitPriceFen", "grossFen", "discountFen", "payableFen"]; _i77 < _arr65.length; _i77++) {
-            var _key28 = _arr65[_i77];
+          for (var _i78 = 0, _arr66 = ["unitPriceFen", "grossFen", "discountFen", "payableFen"]; _i78 < _arr66.length; _i78++) {
+            var _key28 = _arr66[_i78];
             if (typeof _row2[_key28] !== "string" || !isValidNonNegativeIntegerString(_row2[_key28])) {
               return failure("INVALID_REQUEST", "\u660E\u7EC6\u884C " + _key28 + " \u5FC5\u987B\u662F\u975E\u8D1F\u5341\u8FDB\u5236\u6574\u6570\u5B57\u7B26\u4E32");
             }
@@ -30889,8 +31123,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function isHostingTerm(value) {
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "version", "startsAt", "endsAt", "ordinal", "isTail", "actualDays", "fullTermDays", "priceRatio", "priceFen")) return false;
         if (value.version !== "calendar-v1" || typeof value.startsAt !== "string" || !Number.isFinite(Date.parse(value.startsAt)) || typeof value.endsAt !== "string" || !Number.isFinite(Date.parse(value.endsAt)) || Date.parse(value.endsAt) <= Date.parse(value.startsAt)) return false;
-        for (var _i78 = 0, _arr66 = ["ordinal", "actualDays", "fullTermDays"]; _i78 < _arr66.length; _i78++) {
-          var key = _arr66[_i78];
+        for (var _i79 = 0, _arr67 = ["ordinal", "actualDays", "fullTermDays"]; _i79 < _arr67.length; _i79++) {
+          var key = _arr67[_i79];
           if (typeof value[key] !== "number" || !Number.isSafeInteger(value[key]) || value[key] < 1) return false;
         }
         if (typeof value.isTail !== "boolean" || typeof value.priceRatio !== "string" || !/^(0|1)(\.[0-9]{1,6})?$/.test(value.priceRatio) || typeof value.priceFen !== "string" || !isValidNonNegativeIntegerString(value.priceFen)) return false;
@@ -30909,8 +31143,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value) || !hasOnlyKeys.apply(void 0, [value].concat(keys))) return failure("INVALID_REQUEST", "\u6258\u7BA1\u62A5\u4EF7\u54CD\u5E94\u5B57\u6BB5\u96C6\u4E0D\u7B26\u5408\u5951\u7EA6");
         if (value.scene !== "hosting" || typeof value.quoteId !== "string" || !UUID_PATTERN6.test(value.quoteId) || typeof value.farmId !== "string" || !UUID_PATTERN6.test(value.farmId) || typeof value.skuId !== "string" || !UUID_PATTERN6.test(value.skuId) || typeof value.expiresAt !== "string" || Number.isNaN(Date.parse(value.expiresAt))) return failure("INVALID_REQUEST", "\u6258\u7BA1\u62A5\u4EF7\u54CD\u5E94\u8EAB\u4EFD\u6216\u65F6\u95F4\u65E0\u6548");
         if (typeof value.packageCode !== "string" || typeof value.variantCode !== "string" || typeof value.catalogVersion !== "number" || !Number.isSafeInteger(value.catalogVersion) || value.catalogVersion < 1 || typeof value.skuVersion !== "number" || !Number.isSafeInteger(value.skuVersion) || value.skuVersion < 1 || typeof value.durationDays !== "number" || !Number.isSafeInteger(value.durationDays) || value.durationDays < 1) return failure("INVALID_REQUEST", "\u6258\u7BA1\u62A5\u4EF7\u7248\u672C/\u671F\u9650\u5B57\u6BB5\u65E0\u6548");
-        for (var _i79 = 0, _arr67 = ["priceFen", "diamondFenPerUnit", "eligibleAmountFen", "maxUsableDiamonds", "diamondDiscountFen", "diamondCost", "payableAmountFen"]; _i79 < _arr67.length; _i79++) {
-          var key = _arr67[_i79];
+        for (var _i80 = 0, _arr68 = ["priceFen", "diamondFenPerUnit", "eligibleAmountFen", "maxUsableDiamonds", "diamondDiscountFen", "diamondCost", "payableAmountFen"]; _i80 < _arr68.length; _i80++) {
+          var key = _arr68[_i80];
           if (typeof value[key] !== "string" || !isValidNonNegativeIntegerString(value[key])) return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u8D1F\u6574\u6570\u5B57\u7B26\u4E32");
         }
         if (value.receiptPreference !== "pickup" && value.receiptPreference !== "delivery" || BigInt(value.diamondDiscountFen) + BigInt(value.payableAmountFen) !== BigInt(value.priceFen) || !isHostingIncludedServices(value.includedServices)) return failure("INVALID_REQUEST", "\u6258\u7BA1\u62A5\u4EF7\u91D1\u989D\u987B\u5B88\u6052\u5E76\u542B\u670D\u52A1\u5FEB\u7167");
@@ -30927,13 +31161,13 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function validateMarketCheckoutQuoteResponse(value) {
         var keys = ["scene", "quoteId", "expiresAt", "skuId", "skuVersion", "policyVersion", "quantityKg", "quantityGrams", "priceFenPerKg", "diamondFenPerUnit", "grossAmountFen", "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen"];
         if (!isPlainRecord(value) || !hasOnlyKeys.apply(void 0, [value].concat(keys))) return failure("INVALID_REQUEST", "\u5E02\u573A\u62A5\u4EF7\u54CD\u5E94\u5B57\u6BB5\u96C6\u4E0D\u7B26\u5408\u5951\u7EA6");
-        for (var _i80 = 0, _arr68 = ["quoteId", "skuId"]; _i80 < _arr68.length; _i80++) {
-          var key = _arr68[_i80];
+        for (var _i81 = 0, _arr69 = ["quoteId", "skuId"]; _i81 < _arr69.length; _i81++) {
+          var key = _arr69[_i81];
           if (typeof value[key] !== "string" || !UUID_PATTERN6.test(value[key])) return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F UUID");
         }
         if (value.scene !== "market" || typeof value.expiresAt !== "string" || !Number.isFinite(Date.parse(value.expiresAt)) || !Number.isSafeInteger(value.skuVersion) || value.skuVersion < 1 || !Number.isSafeInteger(value.policyVersion) || value.policyVersion < 1 || typeof value.quantityKg !== "string" || !/^(0|[1-9][0-9]*)\.[0-9]{3}$/.test(value.quantityKg)) return failure("INVALID_REQUEST", "\u5E02\u573A\u62A5\u4EF7\u7248\u672C\u3001\u65F6\u95F4\u6216\u6570\u91CF\u5B57\u6BB5\u65E0\u6548");
-        for (var _i81 = 0, _arr69 = ["quantityGrams", "priceFenPerKg", "grossAmountFen", "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen"]; _i81 < _arr69.length; _i81++) {
-          var _key29 = _arr69[_i81];
+        for (var _i82 = 0, _arr70 = ["quantityGrams", "priceFenPerKg", "grossAmountFen", "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen"]; _i82 < _arr70.length; _i82++) {
+          var _key29 = _arr70[_i82];
           if (typeof value[_key29] !== "string" || !/^(0|[1-9][0-9]*)$/.test(value[_key29])) return failure("INVALID_REQUEST", _key29 + " \u5FC5\u987B\u662F\u89C4\u8303\u975E\u8D1F\u6574\u6570\u5B57\u7B26\u4E32");
         }
         if (typeof value.diamondFenPerUnit !== "string" || !/^[1-9][0-9]*$/.test(value.diamondFenPerUnit)) return failure("INVALID_REQUEST", "diamondFenPerUnit \u5FC5\u987B\u662F\u6B63\u6574\u6570\u5B57\u7B26\u4E32");
@@ -31003,8 +31237,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         var amounts = ["diamondFenPerUnit", "grossAmountFen", "eligibleAmountFen", "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen"];
         var parsed = {};
-        for (var _i82 = 0, _amounts = amounts; _i82 < _amounts.length; _i82++) {
-          var key = _amounts[_i82];
+        for (var _i83 = 0, _amounts = amounts; _i83 < _amounts.length; _i83++) {
+          var key = _amounts[_i83];
           if (typeof value[key] !== "string" || !/^(0|[1-9]\d*)$/.test(value[key])) return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u89C4\u8303\u975E\u8D1F\u6574\u6570\u5B57\u7B26\u4E32");
           parsed[key] = BigInt(value[key]);
         }
@@ -31079,8 +31313,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         var keys = ["orderId", "orderNo", "status", "hostingEntitlementId", "diamondFenPerUnit", "diamondDiscountFen", "grossAmountFen", "appliedDiamonds", "payableAmountFen", "startsAt", "endsAt"];
         if (!isPlainRecord(value) || !hasOnlyKeys.apply(void 0, [value].concat(keys))) return failure("INVALID_REQUEST", "\u6258\u7BA1\u4E0B\u5355\u54CD\u5E94\u5B57\u6BB5\u96C6\u4E0D\u7B26\u5408\u5951\u7EA6");
         if (typeof value.orderId !== "string" || !UUID_PATTERN6.test(value.orderId) || typeof value.orderNo !== "string" || value.orderNo.length < 1) return failure("INVALID_REQUEST", "\u6258\u7BA1\u4E0B\u5355\u54CD\u5E94\u8EAB\u4EFD\u65E0\u6548");
-        for (var _i83 = 0, _arr70 = ["diamondFenPerUnit", "diamondDiscountFen", "grossAmountFen", "appliedDiamonds", "payableAmountFen"]; _i83 < _arr70.length; _i83++) {
-          var key = _arr70[_i83];
+        for (var _i84 = 0, _arr71 = ["diamondFenPerUnit", "diamondDiscountFen", "grossAmountFen", "appliedDiamonds", "payableAmountFen"]; _i84 < _arr71.length; _i84++) {
+          var key = _arr71[_i84];
           if (typeof value[key] !== "string" || !isValidNonNegativeIntegerString(value[key])) return failure("INVALID_REQUEST", key + " \u65E0\u6548");
         }
         if (BigInt(value.grossAmountFen) !== BigInt(value.diamondDiscountFen) + BigInt(value.payableAmountFen)) return failure("INVALID_REQUEST", "\u6258\u7BA1\u8BA2\u5355\u91D1\u989D\u4E0D\u5B88\u6052");
@@ -31118,8 +31352,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.status !== "string" || value.status.length === 0) {
           return failure("INVALID_REQUEST", "status \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
         }
-        for (var _i84 = 0, _arr71 = ["diamondFenPerUnit", "diamondDiscountFen", "grossAmountFen", "appliedDiamonds", "payableAmountFen"]; _i84 < _arr71.length; _i84++) {
-          var key = _arr71[_i84];
+        for (var _i85 = 0, _arr72 = ["diamondFenPerUnit", "diamondDiscountFen", "grossAmountFen", "appliedDiamonds", "payableAmountFen"]; _i85 < _arr72.length; _i85++) {
+          var key = _arr72[_i85];
           if (typeof value[key] !== "string" || !isValidNonNegativeIntegerString(value[key])) {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u8D1F\u5341\u8FDB\u5236\u6574\u6570\u5B57\u7B26\u4E32");
           }
@@ -31174,8 +31408,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.areaPerUnit !== "string" || !AREA_PER_UNIT_PATTERN2.test(value.areaPerUnit)) {
           return failure("INVALID_REQUEST", "areaPerUnit \u5FC5\u987B\u662F\u6700\u591A 3 \u4F4D\u5C0F\u6570\u7684\u5341\u8FDB\u5236\u5B57\u7B26\u4E32");
         }
-        for (var _i85 = 0, _arr72 = ["minQuantity", "maxQuantity"]; _i85 < _arr72.length; _i85++) {
-          var key = _arr72[_i85];
+        for (var _i86 = 0, _arr73 = ["minQuantity", "maxQuantity"]; _i86 < _arr73.length; _i86++) {
+          var key = _arr73[_i86];
           if (typeof value[key] !== "string" || !isValidNonNegativeIntegerString(value[key])) {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u8D1F\u5341\u8FDB\u5236\u6574\u6570\u5B57\u7B26\u4E32");
           }
@@ -31206,8 +31440,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.name !== "string" || value.name.length === 0 || value.name.length > 255) {
           return failure("INVALID_REQUEST", "name \u5FC5\u987B\u662F 1-255 \u4E2A\u5B57\u7B26\u7684\u5B57\u7B26\u4E32");
         }
-        for (var _i86 = 0, _arr73 = ["priceFen", "giftDiamonds"]; _i86 < _arr73.length; _i86++) {
-          var key = _arr73[_i86];
+        for (var _i87 = 0, _arr74 = ["priceFen", "giftDiamonds"]; _i87 < _arr74.length; _i87++) {
+          var key = _arr74[_i87];
           if (typeof value[key] !== "string" || !isValidNonNegativeIntegerString(value[key])) {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u975E\u8D1F\u5341\u8FDB\u5236\u6574\u6570\u5B57\u7B26\u4E32");
           }
@@ -31233,8 +31467,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "cropOptions \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var cropOptions = [];
-        for (var _iterator115 = _createForOfIteratorHelperLoose(value.cropOptions), _step115; !(_step115 = _iterator115()).done;) {
-          var row = _step115.value;
+        for (var _iterator114 = _createForOfIteratorHelperLoose(value.cropOptions), _step114; !(_step114 = _iterator114()).done;) {
+          var row = _step114.value;
           var checked = validatePlayerSkuCropOption(row);
           if (!checked.ok) {
             return checked;
@@ -31264,24 +31498,24 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator116 = _createForOfIteratorHelperLoose(value.items), _step116; !(_step116 = _iterator116()).done;) {
-          var item = _step116.value;
+        for (var _iterator115 = _createForOfIteratorHelperLoose(value.items), _step115; !(_step115 = _iterator115()).done;) {
+          var item = _step115.value;
           var checked = validatePlayerSkuCatalogItem(item);
           if (!checked.ok) {
             return checked;
           }
           items.push(checked.value);
         }
-        var response = {
+        var response2 = {
           items: items
         };
         if ("nextCursor" in value) {
           if (typeof value.nextCursor !== "string" || value.nextCursor.length === 0) {
             return failure("INVALID_REQUEST", "nextCursor \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32");
           }
-          response.nextCursor = value.nextCursor;
+          response2.nextCursor = value.nextCursor;
         }
-        return success(response);
+        return success(response2);
       }
       var UUID_PATTERN7 = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       var PHONE_PATTERN2 = /^\+?[0-9]{7,15}$/;
@@ -31311,8 +31545,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.phone !== "string" || !PHONE_PATTERN2.test(value.phone.trim())) {
           return failure("INVALID_REQUEST", "phone \u5FC5\u987B\u662F\u53EF\u9009\u524D\u5BFC + \u548C 7-15 \u4F4D ASCII \u6570\u5B57");
         }
-        for (var _i87 = 0, _arr74 = ["provinceCode", "cityCode", "districtCode"]; _i87 < _arr74.length; _i87++) {
-          var key = _arr74[_i87];
+        for (var _i88 = 0, _arr75 = ["provinceCode", "cityCode", "districtCode"]; _i88 < _arr75.length; _i88++) {
+          var key = _arr75[_i88];
           if (typeof value[key] !== "string" || !DISTRICT_CODE_PATTERN.test(value[key])) {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u516D\u4F4D ASCII \u6570\u5B57");
           }
@@ -31341,8 +31575,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (typeof value.isDefault !== "boolean") return failure("INVALID_REQUEST", "isDefault \u5FC5\u987B\u662F\u5E03\u5C14\u503C");
         var version9 = parseExpectedVersion(value.version);
         if (!version9.ok) return version9;
-        for (var _i88 = 0, _arr75 = ["createdAt", "updatedAt"]; _i88 < _arr75.length; _i88++) {
-          var key = _arr75[_i88];
+        for (var _i89 = 0, _arr76 = ["createdAt", "updatedAt"]; _i89 < _arr76.length; _i89++) {
+          var key = _arr76[_i89];
           if (typeof value[key] !== "string" || Number.isNaN(Date.parse(value[key]))) {
             return failure("INVALID_REQUEST", key + " \u5FC5\u987B\u662F\u5408\u6CD5\u7684 ISO 8601 \u65F6\u95F4\u5B57\u7B26\u4E32");
           }
@@ -31393,8 +31627,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!hasOnlyKeys.apply(void 0, [value].concat(requiredKeys, ["custody"]))) {
           return failure("INVALID_REQUEST", "\u5B9E\u6536\u6279\u6B21\u5B57\u6BB5\u5FC5\u987B\u4E14\u4EC5\u5305\u542B\u516C\u5F00\u767D\u540D\u5355\u5B57\u6BB5");
         }
-        for (var _i89 = 0, _requiredKeys = requiredKeys; _i89 < _requiredKeys.length; _i89++) {
-          var key = _requiredKeys[_i89];
+        for (var _i90 = 0, _requiredKeys = requiredKeys; _i90 < _requiredKeys.length; _i90++) {
+          var key = _requiredKeys[_i90];
           if (!(key in value)) return failure("INVALID_REQUEST", "\u5B9E\u6536\u6279\u6B21\u5B57\u6BB5\u5FC5\u987B\u4E14\u4EC5\u5305\u542B\u516C\u5F00\u767D\u540D\u5355\u5B57\u6BB5");
         }
         if (typeof value.batchId !== "string" || !PLAYER_HARVEST_BATCH_UUID.test(value.batchId)) {
@@ -31486,8 +31720,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "plans \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var plans = [];
-        for (var _iterator117 = _createForOfIteratorHelperLoose(value.plans), _step117; !(_step117 = _iterator117()).done;) {
-          var plan = _step117.value;
+        for (var _iterator116 = _createForOfIteratorHelperLoose(value.plans), _step116; !(_step116 = _iterator116()).done;) {
+          var plan = _step116.value;
           var checked = validateRechargePlan(plan);
           if (!checked.ok) {
             return checked;
@@ -31668,7 +31902,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }
       var shareId = string2().regex(SHARE_CONTENT_ID_PATTERN, "shareId \u975E\u6CD5");
       var date3 = iso_exports.datetime();
-      var amount2 = string2().regex(/^[1-9]\d*$/);
+      var amount3 = string2().regex(/^[1-9]\d*$/);
       var status = _enum(["pending", "ready", "granted", "expired", "rejected"]);
       var shareRequest = strictObject({
         shareId: shareId,
@@ -31690,8 +31924,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         id: uuid2(),
         status: status,
         reviewPending: boolean2(),
-        inviterCoins: amount2,
-        inviteeCoins: amount2,
+        inviterCoins: amount3,
+        inviteeCoins: amount3,
         acceptedAt: date3,
         expiresAt: date3
       });
@@ -31703,8 +31937,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }), strictObject({
         status: literal("available"),
         ruleVersion: number2()["int"]().positive().safe(),
-        inviterCoins: amount2,
-        inviteeCoins: amount2,
+        inviterCoins: amount3,
+        inviteeCoins: amount3,
         completionHours: literal(168),
         accountAgeHours: literal(24),
         inviterDailyLimit: literal(3),
@@ -31720,7 +31954,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         role: _enum(["inviter", "invitee"]),
         status: status,
         reviewPending: boolean2(),
-        rewardCoins: amount2,
+        rewardCoins: amount3,
         acceptedAt: date3,
         expiresAt: date3
       });
@@ -31798,8 +32032,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(headers)) {
           return failure("INVALID_REQUEST", "requiredHeaders \u5FC5\u987B\u662F JSON \u5BF9\u8C61");
         }
-        for (var _i90 = 0, _Object$values4 = Object.values(headers); _i90 < _Object$values4.length; _i90++) {
-          var headerValue = _Object$values4[_i90];
+        for (var _i91 = 0, _Object$values4 = Object.values(headers); _i91 < _Object$values4.length; _i91++) {
+          var headerValue = _Object$values4[_i91];
           if (typeof headerValue !== "string") {
             return failure("INVALID_REQUEST", "requiredHeaders \u7684\u53D6\u503C\u5FC5\u987B\u662F\u5B57\u7B26\u4E32");
           }
@@ -31881,7 +32115,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var uuid15 = function uuid15(value) {
         return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
       };
-      var amount3 = function amount3(v) {
+      var amount4 = function amount4(v) {
         return typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v);
       };
       var time4 = function time4(v) {
@@ -31889,13 +32123,13 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       };
       function validatePlayerSeedPlantingQuoteResponse(value) {
         if (!isPlainRecord(value) || !hasExactKeys(value, "quoteId", "scene", "skuId", "adoptionBedId", "cropId", "diamondFenPerUnit", "eligibleAmountFen", "maxUsableDiamonds", "unitPriceFen", "grossAmountFen", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen", "priceVersion", "expiresAt")) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u62A5\u4EF7\u54CD\u5E94\u5B57\u6BB5\u65E0\u6548");
-        if (!uuid15(value.quoteId) || value.scene !== "seed_planting" || !uuid15(value.skuId) || !uuid15(value.adoptionBedId) || !uuid15(value.cropId) || !amount3(value.diamondFenPerUnit) || value.diamondFenPerUnit === "0" || !amount3(value.eligibleAmountFen) || !amount3(value.maxUsableDiamonds) || !amount3(value.unitPriceFen) || !amount3(value.grossAmountFen) || !amount3(value.appliedDiamonds) || !amount3(value.diamondDiscountFen) || !amount3(value.payableAmountFen) || !Number.isSafeInteger(value.priceVersion) || value.priceVersion < 1 || !time4(value.expiresAt)) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u62A5\u4EF7\u54CD\u5E94\u503C\u65E0\u6548");
+        if (!uuid15(value.quoteId) || value.scene !== "seed_planting" || !uuid15(value.skuId) || !uuid15(value.adoptionBedId) || !uuid15(value.cropId) || !amount4(value.diamondFenPerUnit) || value.diamondFenPerUnit === "0" || !amount4(value.eligibleAmountFen) || !amount4(value.maxUsableDiamonds) || !amount4(value.unitPriceFen) || !amount4(value.grossAmountFen) || !amount4(value.appliedDiamonds) || !amount4(value.diamondDiscountFen) || !amount4(value.payableAmountFen) || !Number.isSafeInteger(value.priceVersion) || value.priceVersion < 1 || !time4(value.expiresAt)) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u62A5\u4EF7\u54CD\u5E94\u503C\u65E0\u6548");
         if (value.unitPriceFen !== value.grossAmountFen || BigInt(value.appliedDiamonds) * BigInt(value.diamondFenPerUnit) !== BigInt(value.diamondDiscountFen) || BigInt(value.appliedDiamonds) > BigInt(value.maxUsableDiamonds) || BigInt(value.maxUsableDiamonds) * BigInt(value.diamondFenPerUnit) > BigInt(value.eligibleAmountFen) || value.eligibleAmountFen !== "0" || BigInt(value.diamondDiscountFen) + BigInt(value.payableAmountFen) !== BigInt(value.grossAmountFen)) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u62A5\u4EF7\u91D1\u989D\u4E0D\u4E00\u81F4");
         return success(value);
       }
       function validatePlayerSeedPlantingOrderResponse(value) {
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "orderId", "orderNo", "type", "status", "grossAmountFen", "diamondDiscountFen", "payableFen", "paidFen", "entitlementIds", "settledAt", "expiresAt")) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u8BA2\u5355\u54CD\u5E94\u5B57\u6BB5\u65E0\u6548");
-        if (!uuid15(value.orderId) || typeof value.orderNo !== "string" || !value.orderNo || value.type !== "seed_planting_service" || !["created", "pending", "succeeded", "failed", "closed"].includes(String(value.status)) || !amount3(value.grossAmountFen) || !amount3(value.diamondDiscountFen) || !amount3(value.payableFen) || !amount3(value.paidFen) || BigInt(value.diamondDiscountFen) + BigInt(value.payableFen) !== BigInt(value.grossAmountFen) || !Array.isArray(value.entitlementIds) || value.entitlementIds.some(function (x) {
+        if (!uuid15(value.orderId) || typeof value.orderNo !== "string" || !value.orderNo || value.type !== "seed_planting_service" || !["created", "pending", "succeeded", "failed", "closed"].includes(String(value.status)) || !amount4(value.grossAmountFen) || !amount4(value.diamondDiscountFen) || !amount4(value.payableFen) || !amount4(value.paidFen) || BigInt(value.diamondDiscountFen) + BigInt(value.payableFen) !== BigInt(value.grossAmountFen) || !Array.isArray(value.entitlementIds) || value.entitlementIds.some(function (x) {
           return !uuid15(x);
         }) || !(value.settledAt === null || time4(value.settledAt)) || value.expiresAt !== void 0 && !time4(value.expiresAt)) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u8BA2\u5355\u54CD\u5E94\u503C\u65E0\u6548");
         if (value.status === "succeeded" && (value.entitlementIds.length !== 1 || !time4(value.settledAt) || BigInt(value.paidFen) < BigInt(value.payableFen))) return failure("INVALID_REQUEST", "\u5DF2\u4ED8\u6B3E\u64AD\u79CD\u670D\u52A1\u7F3A\u5C11\u8D44\u683C\u6216\u5B9E\u6536");
@@ -31910,10 +32144,10 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         var base = validatePlayerSeedPlantingOrderResponse(baseValue);
         if (!base.ok) return base;
         if (!Array.isArray(entitlements) || entitlements.length !== base.value.entitlementIds.length) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u8BFB\u8BE6\u60C5\u4E0E\u8D44\u683C\u5217\u8868\u4E0D\u4E00\u81F4");
-        for (var _iterator118 = _createForOfIteratorHelperLoose(entitlements.entries()), _step118; !(_step118 = _iterator118()).done;) {
-          var _step118$value = _step118.value,
-            index2 = _step118$value[0],
-            item = _step118$value[1];
+        for (var _iterator117 = _createForOfIteratorHelperLoose(entitlements.entries()), _step117; !(_step117 = _iterator117()).done;) {
+          var _step117$value = _step117.value,
+            index2 = _step117$value[0],
+            item = _step117$value[1];
           var view3 = validatePlayerSeedPlantingServiceView(item);
           if (!view3.ok) return view3;
           if (view3.value.entitlementId !== base.value.entitlementIds[index2]) return failure("INVALID_REQUEST", "\u64AD\u79CD\u670D\u52A1\u8BFB\u8BE6\u60C5\u8D44\u683C\u987A\u5E8F\u4E0D\u4E00\u81F4");
@@ -31978,8 +32212,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!isPlainRecord(value) || !hasOnlyKeys(value, "domainId", "name", "address", "description", "images") || typeof value.domainId !== "string" || !FARM_DOMAIN_ID_PATTERN.test(value.domainId) || typeof value.name !== "string" || !value.name || value.name.length > FARM_DOMAIN_NAME_MAX_LENGTH || typeof value.address !== "string" || typeof value.description !== "string" || !Array.isArray(value.images) || value.images.length > 12) {
           return failure("INVALID_REQUEST", "\u519C\u573A\u8BE6\u60C5\u65E0\u6548");
         }
-        for (var _iterator119 = _createForOfIteratorHelperLoose(value.images), _step119; !(_step119 = _iterator119()).done;) {
-          var image = _step119.value;
+        for (var _iterator118 = _createForOfIteratorHelperLoose(value.images), _step118; !(_step118 = _iterator118()).done;) {
+          var image = _step118.value;
           if (!isPlainRecord(image) || !hasOnlyKeys(image, "url", "expiresAt") || typeof image.url !== "string" || !/^https:\/\//i.test(image.url) || typeof image.expiresAt !== "string" || !Number.isFinite(Date.parse(image.expiresAt))) return failure("INVALID_REQUEST", "\u519C\u573A\u56FE\u7247\u5730\u5740\u65E0\u6548");
         }
         return success(value);
@@ -32017,8 +32251,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return failure("INVALID_REQUEST", "items \u5FC5\u987B\u662F\u6570\u7EC4");
         }
         var items = [];
-        for (var _iterator120 = _createForOfIteratorHelperLoose(value.items), _step120; !(_step120 = _iterator120()).done;) {
-          var row = _step120.value;
+        for (var _iterator119 = _createForOfIteratorHelperLoose(value.items), _step119; !(_step119 = _iterator119()).done;) {
+          var row = _step119.value;
           var checked = validatePlayerFarmDomainCatalogItem(row);
           if (!checked.ok) {
             return checked;
@@ -32251,6 +32485,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var networkOutcomes = ["ok", "http_error", "transport_error", "timeout", "closed", "error", "blocked", "pending"];
       var networkMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
       var networkTransports = ["http", "ws", "ui", "push"];
+      var ROUNDTRIP_REFERENCE_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
       var task = {
         view: "\u4EFB\u52A1\u5361\u53EF\u89C1",
         go: "\u70B9\u53BB\u5B8C\u6210",
@@ -32282,6 +32517,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         cancel: "\u53D6\u6D88\u8DF3\u8F6C",
         failure: "\u6253\u5F00\u5931\u8D25",
         arrive: "\u76EE\u6807\u9875\u9762\u5DF2\u663E\u793A"
+      };
+      var roundtrip = {
+        depart: "\u5C0F\u6E38\u620F\u53D1\u8D77",
+        land: "\u5C0F\u7A0B\u5E8F\u9875\u9762\u5DF2\u5C31\u7EEA",
+        "return-attempt": "\u5C0F\u7A0B\u5E8F\u53D1\u8D77\u56DE\u8DF3",
+        "return-callback": "\u5FAE\u4FE1\u63A5\u53D7\u8FD4\u56DE\u8BF7\u6C42",
+        "return-cancel": "\u53D6\u6D88\u8FD4\u56DE\u5C0F\u6E38\u620F",
+        "return-failure": "\u8FD4\u56DE\u5C0F\u6E38\u620F\u5931\u8D25",
+        "return-arrive": "\u5C0F\u6E38\u620F\u76EE\u6807\u9875\u9762\u5DF2\u5C31\u7EEA"
       };
       var JOURNEY_STEP_LABELS = {
         "no-seeds": {
@@ -32368,6 +32612,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           confirm: "\u786E\u8BA4\u5151\u6362",
           dismiss: "\u9000\u51FA\u5151\u6362"
         },
+        "roundtrip-adoption": roundtrip,
+        "roundtrip-seed": roundtrip,
         "service-seed": service,
         "service-hosting": service,
         "service-photo": service,
@@ -32381,6 +32627,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function isJourneyStep(app, page, step) {
         if (typeof page !== "string" || typeof step !== "string" || !Object.hasOwn(JOURNEY_STEP_LABELS, page)) return false;
         if (!Object.hasOwn(JOURNEY_STEP_LABELS[page], step)) return false;
+        if (page.startsWith("roundtrip-")) return app === (step === "depart" || step === "return-arrive" ? "game" : "miniprogram");
         if (page.startsWith("service-")) return app === (["arrive", "confirm", "dismiss"].includes(step) ? "miniprogram" : "game");
         return app === "game" || app === "miniprogram" && ["offer-trial", "offer-annual", "rights", "wallet"].includes(page);
       }
@@ -32472,7 +32719,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (v.stage === "script" && v.phase !== "start" || v.stage === "interactive" && v.phase !== "success") return false;
           return failureCategory(v, v.phase === "failure") && (!("entryBranch" in v) || TELEMETRY_ENTRY_BRANCHES.includes(v.entryBranch));
         }
-        if (v.type === "journey_step") return keys("pageId", "stepId", "flowId", "practice") && boolPractice() && identifier(v.flowId) && isJourneyStep(v.app, v.pageId, v.stepId);
+        if (v.type === "journey_step") return keys("pageId", "stepId", "flowId", "practice") && boolPractice() && identifier(v.flowId) && isJourneyStep(v.app, v.pageId, v.stepId) && !(typeof v.pageId === "string" && v.pageId.startsWith("roundtrip-") && (v.practice !== false || !ROUNDTRIP_REFERENCE_PATTERN.test(v.flowId)));
         if (v.type === "guide_event") {
           if (!keys("guideId", "guideVersion", "flowId", "stepId", "phase", "practice", "errorCategory") || !TELEMETRY_GUIDE_IDS.includes(v.guideId) || !identifier(v.flowId) || typeof v.guideVersion !== "string" || !/^\d{1,8}$/.test(v.guideVersion) || !hasPhase(TELEMETRY_GUIDE_PHASES) || !boolPractice()) return false;
           var steps = TELEMETRY_GUIDE_STEPS[v.guideId];
@@ -32708,22 +32955,22 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         requestedDiamonds: number2()["int"]().nonnegative().safe(),
         planId: uuid2().optional()
       });
-      var amount4 = string2().regex(/^(0|[1-9][0-9]*)$/);
+      var amount5 = string2().regex(/^(0|[1-9][0-9]*)$/);
       var quoteResponse = strictObject({
         quoteId: uuid2(),
         scene: literal("seed_planting"),
         adoptionBedId: uuid2(),
         cropId: uuid2(),
-        diamondFenPerUnit: amount4.refine(function (v) {
+        diamondFenPerUnit: amount5.refine(function (v) {
           return BigInt(v) > 0n;
         }),
-        eligibleAmountFen: amount4,
-        maxUsableDiamonds: amount4,
-        unitPriceFen: amount4,
-        grossAmountFen: amount4,
-        appliedDiamonds: amount4,
-        diamondDiscountFen: amount4,
-        payableAmountFen: amount4,
+        eligibleAmountFen: amount5,
+        maxUsableDiamonds: amount5,
+        unitPriceFen: amount5,
+        grossAmountFen: amount5,
+        appliedDiamonds: amount5,
+        diamondDiscountFen: amount5,
+        payableAmountFen: amount5,
         priceVersion: number2()["int"]().positive(),
         expiresAt: iso_exports.datetime()
       }).refine(function (v) {
@@ -32813,8 +33060,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       });
       var animal = _enum(["squirrel", "chick"]);
       var revision2 = number2()["int"]().nonnegative().max(Number.MAX_SAFE_INTEGER);
-      var amount5 = string2().regex(/^(0|[1-9][0-9]{0,18})$/);
-      var paid = amount5.refine(function (v) {
+      var amount6 = string2().regex(/^(0|[1-9][0-9]{0,18})$/);
+      var paid = amount6.refine(function (v) {
         return v !== "0";
       });
       var order = strictObject({
@@ -32823,7 +33070,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         riddle: string2().min(1).max(120),
         offerCoins: paid,
         feedback: string2().min(1).max(120).nullable(),
-        rewardCoins: amount5
+        rewardCoins: amount6
       });
       var clock = {
         nextOfferAt: iso_exports.datetime()
@@ -32858,7 +33105,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         orderId: uuid2(),
         animal: animal,
         feedback: string2().min(1).max(120),
-        rewardCoins: amount5
+        rewardCoins: amount6
       });
       var claimed = strictObject({
         revision: revision2,
@@ -32874,8 +33121,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var validateAnimalOrderClaimed = function validateAnimalOrderClaimed(value) {
         return schemaGuard(claimed, value);
       };
-      var count3 = number2()["int"]().nonnegative();
-      var amount6 = string2().regex(/^(0|[1-9]\d{0,38})$/);
+      var count4 = number2()["int"]().nonnegative();
+      var amount7 = string2().regex(/^(0|[1-9]\d{0,38})$/);
       var reward2 = {
         target: number2()["int"]().positive(),
         fertilizer: number2()["int"]().positive()
@@ -32883,23 +33130,23 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var overview = strictObject({
         businessDate: iso_exports.date(),
         nextResetAt: iso_exports.datetime(),
-        earnedCoins: amount6,
-        earnedExperience: amount6,
-        harvestCount: count3,
+        earnedCoins: amount7,
+        earnedExperience: amount7,
+        harvestCount: count4,
         tiers: _array2(strictObject(_extends({}, reward2, {
           claimed: boolean2()
         }))).length(3)
       });
       var claim3 = strictObject({
         farmId: uuid2(),
-        expectedRevision: count3,
+        expectedRevision: count4,
         businessDate: iso_exports.date(),
         target: reward2.target
       });
       var receipt2 = strictObject(_extends({
         businessDate: iso_exports.date()
       }, reward2, {
-        revision: count3
+        revision: count4
       }));
       var validateHarvestCollectionDaily = function validateHarvestCollectionDaily(input) {
         return schemaGuard(overview, input);
@@ -32967,7 +33214,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         var items = [];
         var _loop13 = function _loop13() {
-            var raw = _step121.value;
+            var raw = _step120.value;
             if (!isPlainRecord(raw) || !hasOnlyKeys(raw, "tier", "level", "estimatedHours", "label", "state", "carrier", "trackingNo") || !isVegetableGiftTier(raw.tier) || items.some(function (i) {
               return i.tier === raw.tier;
             }) || (FRESH_GIFT_STEPS.some(function (s) {
@@ -33001,7 +33248,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             items.push(item);
           },
           _ret6;
-        for (var _iterator121 = _createForOfIteratorHelperLoose(v.items), _step121; !(_step121 = _iterator121()).done;) {
+        for (var _iterator120 = _createForOfIteratorHelperLoose(v.items), _step120; !(_step120 = _iterator120()).done;) {
           _ret6 = _loop13();
           if (_ret6) return _ret6.v;
         }
@@ -33110,7 +33357,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count4 = number2()["int"]().nonnegative().safe();
+      var count5 = number2()["int"]().nonnegative().safe();
       var uuid19 = string2().uuid("id \u5FC5\u987B\u662F UUID");
       var promoCode2 = string2().regex(/^p_[A-Za-z0-9_-]{14}$/, "\u63A8\u5E7F\u77ED\u7801\u683C\u5F0F\u975E\u6CD5");
       var windowRefine = function windowRefine(value) {
@@ -33122,20 +33369,20 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         to: timestamp4
       }).strict().refine(windowRefine, "\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
       var stateCountsSchema = object({
-        valid: count4,
-        not_started: count4,
-        expired: count4,
-        disabled: count4,
-        invalid: count4,
-        unknown: count4
+        valid: count5,
+        not_started: count5,
+        expired: count5,
+        disabled: count5,
+        invalid: count5,
+        unknown: count5
       }).strict();
       var summarySchema = object({
         from: timestamp4,
         to: timestamp4,
         queriedAt: timestamp4,
-        entryCount: count4,
-        playerCount: count4,
-        confirmedPlayerCount: count4,
+        entryCount: count5,
+        playerCount: count5,
+        confirmedPlayerCount: count5,
         stateCounts: stateCountsSchema
       }).strict().refine(function (value) {
         var states = Object.values(value.stateCounts).reduce(function (sum, item) {
@@ -33155,7 +33402,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         from: timestamp4,
         to: timestamp4,
         queriedAt: timestamp4,
-        entryCount: count4,
+        entryCount: count5,
         stateCounts: stateCountsSchema,
         firstConfirmedSource: firstSourceSchema.nullable(),
         /** 窗口内是否观测到早于首次确认来源的进入事件;不代表窗口外无更早来源。 */earlierEntriesInWindow: _enum(["observed", "none_observed"]).nullable()
@@ -33173,7 +33420,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count5 = number2()["int"]().nonnegative().safe();
+      var count6 = number2()["int"]().nonnegative().safe();
       var querySchema4 = object({
         from: timestamp5,
         to: timestamp5
@@ -33185,16 +33432,16 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         from: timestamp5,
         to: timestamp5,
         queriedAt: timestamp5,
-        totalOrders: count5,
+        totalOrders: count6,
         currentStatus: object({
-          created: count5,
-          pending: count5,
-          succeeded: count5,
-          failed: count5,
-          closed: count5
+          created: count6,
+          pending: count6,
+          succeeded: count6,
+          failed: count6,
+          closed: count6
         }).strict(),
-        withProvenAdoptionLink: count5,
-        withoutProvenAdoptionLink: count5
+        withProvenAdoptionLink: count6,
+        withoutProvenAdoptionLink: count6
       }).strict().refine(function (value) {
         var duration4 = Date.parse(value.to) - Date.parse(value.from);
         return duration4 > 0 && duration4 <= MAX_WINDOW_MS3 && value.to <= value.queriedAt && Object.values(value.currentStatus).reduce(function (sum, item) {
@@ -33209,7 +33456,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count6 = number2()["int"]().nonnegative().safe();
+      var count7 = number2()["int"]().nonnegative().safe();
       var seconds2 = number2()["int"]().nonnegative().safe();
       var rateBp2 = number2()["int"]().nonnegative().max(1e4).safe();
       var querySchema5 = object({
@@ -33226,21 +33473,21 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         matureToHarvestP95: seconds2.nullable()
       }).strict();
       var maturityBreakdownSchema = object({
-        firstHarvestedInWindow: count6,
-        lateHarvest: count6,
-        pendingMaturity: count6,
-        maturedNotReturned: count6,
-        returnedNotHarvested: count6,
-        harvestAttemptFailed: count6,
-        endedNotHarvested: count6,
-        cycleUndeterminable: count6
+        firstHarvestedInWindow: count7,
+        lateHarvest: count7,
+        pendingMaturity: count7,
+        maturedNotReturned: count7,
+        returnedNotHarvested: count7,
+        harvestAttemptFailed: count7,
+        endedNotHarvested: count7,
+        cycleUndeterminable: count7
       }).strict();
       var branchCounts = object({
-        exposed: count6,
-        firstChoice: count6,
-        arrived: count6,
-        matured: count6,
-        maturedArrived: count6
+        exposed: count7,
+        firstChoice: count7,
+        arrived: count7,
+        matured: count7,
+        maturedArrived: count7
       }).strict().refine(function (b) {
         return b.firstChoice <= b.exposed && b.arrived <= b.firstChoice && b.matured <= b.firstChoice && b.maturedArrived <= Math.min(b.arrived, b.matured);
       });
@@ -33253,9 +33500,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         /** 观察窗+补报宽限届满才为 true;false 时 rates 各项为 null,只给截至计数。 */ratesClosed: boolean2(),
         /** #1897:预计速率发布时刻(队列末位入组+观察窗+补报宽限);null=队列空或已届满。展示辅助元数据,口径不变。 */expectedRatePublishAt: timestamp6.nullable().optional(),
         queue: object({
-          entered: count6,
-          newAccounts: count6,
-          existingAccounts: count6
+          entered: count7,
+          newAccounts: count7,
+          existingAccounts: count7
         }).strict(),
         plantEvidence: object({
           branches: object({
@@ -33263,38 +33510,38 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
             game: branchCounts,
             real: branchCounts
           }).strict().optional(),
-          seedPanelViewed: count6,
-          seedPanelSelected: count6,
-          seedSelected: count6,
-          attempted: count6,
-          failed: count6,
-          plantedAfterFailure: count6,
+          seedPanelViewed: count7,
+          seedPanelSelected: count7,
+          seedSelected: count7,
+          attempted: count7,
+          failed: count7,
+          plantedAfterFailure: count7,
           panel: object({
-            exposures: count6,
-            matched: count6,
-            dismissed: count6,
-            selected: count6,
-            interrupted: count6,
-            medianMs: count6.nullable(),
-            p95Ms: count6.nullable()
+            exposures: count7,
+            matched: count7,
+            dismissed: count7,
+            selected: count7,
+            interrupted: count7,
+            medianMs: count7.nullable(),
+            p95Ms: count7.nullable()
           }).strict().refine(function (p) {
             return p.matched <= p.exposures && p.dismissed + p.selected + p.interrupted === p.matched && (p.matched === 0 ? p.medianMs === null && p.p95Ms === null : p.medianMs !== null && p.p95Ms !== null && p.medianMs <= p.p95Ms);
           }),
           failuresByCategory: _array2(object({
             category: _enum(TELEMETRY_ERROR_CATEGORIES),
-            players: count6.min(1)
+            players: count7.min(1)
           }).strict()).max(TELEMETRY_ERROR_CATEGORIES.length)
         }).strict().optional(),
-        reachedFirstPlant: count6,
-        firstPlantWithin24h: count6,
-        cycleMaturedWithinWindow: count6,
-        reachedFirstHarvest: count6,
+        reachedFirstPlant: count7,
+        firstPlantWithin24h: count7,
+        cycleMaturedWithinWindow: count7,
+        reachedFirstHarvest: count7,
         rates: object({
           firstPlant24hRateBp: rateBp2.nullable(),
           firstHarvest7dRateBp: rateBp2.nullable(),
           matureHarvest24h: object({
-            denominator: count6,
-            harvested: count6,
+            denominator: count7,
+            harvested: count7,
             rateBp: rateBp2.nullable()
           }).strict()
         }).strict(),
@@ -33380,34 +33627,34 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var querySchema6 = object(_extends({}, windowFields, {
         sample: sample["default"]("observed")
       })).strict().refine(validWindow, "\u5165\u7EC4\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
-      var count7 = number2()["int"]().nonnegative().safe();
+      var count8 = number2()["int"]().nonnegative().safe();
       var buildSchema = object({
         app: _enum(["game", "miniprogram"]),
         build: string2().regex(/^[A-Za-z0-9._+-]{1,64}$/),
         packageChannel: _enum(TELEMETRY_PACKAGE_CHANNELS),
         runtimeEnvironment: _enum(["development", "test", "staging", "production", "unknown"]),
         authMode: _enum(["dev", "trial", "wechat", "anonymous", "unknown"]),
-        events: count7.min(1)
+        events: count8.min(1)
       }).strict();
       var responseSchema5 = object(_extends({}, windowFields, {
         queriedAt: timestamp7,
         funnelVersion: literal(ADMIN_FUNNEL_JOURNEY_VERSION),
         sample: sample,
         /** 入组候选事件与独立探针的数量。 */coverage: object({
-          observed: count7,
-          diagnostic: count7,
-          unknown: count7,
-          probe: count7
+          observed: count8,
+          diagnostic: count8,
+          unknown: count8,
+          probe: count8
         }).strict(),
         /** 每条路径分别按玩家去重，同一玩家可以进入 game 和 real。 */paths: object({
-          game: count7,
-          real: count7,
-          unknown: count7
+          game: count8,
+          real: count8,
+          unknown: count8
         }).strict(),
         plant: object({
-          reached: count7,
-          within24h: count7,
-          undetermined: count7
+          reached: count8,
+          within24h: count8,
+          undetermined: count8
         }).strict(),
         builds: _array2(buildSchema).max(ADMIN_FUNNEL_JOURNEY_MAX_BUILDS),
         moreBuilds: boolean2()
@@ -33420,18 +33667,67 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return players <= events;
         }) && value.plant.within24h <= value.plant.reached && value.plant.reached + value.plant.undetermined <= value.paths.game && (value.moreBuilds ? value.builds.length === ADMIN_FUNNEL_JOURNEY_MAX_BUILDS && displayed < events : displayed === events);
       }, "\u53CC\u8DEF\u5F84\u5165\u7EC4\u548C\u8986\u76D6\u8BA1\u6570\u4E0D\u4E00\u81F4");
-      var MAX_WINDOW_MS5 = 90 * 24 * 60 * 60 * 1e3;
+      var ADMIN_FUNNEL_ROUNDTRIP_VERSION = "roundtrip-v1";
       var timestamp8 = string2().refine(function (value) {
+        var date4 = new Date(value);
+        return Number.isFinite(date4.getTime()) && date4.toISOString() === value;
+      }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
+      var queryFields = {
+        from: timestamp8,
+        to: timestamp8
+      };
+      var validWindow2 = function validWindow2(_ref21) {
+        var from = _ref21.from,
+          to = _ref21.to;
+        var duration4 = Date.parse(to) - Date.parse(from);
+        return duration4 > 0 && duration4 <= TELEMETRY_RAW_RETENTION_DAYS * 864e5;
+      };
+      var querySchema7 = object(queryFields).strict().refine(validWindow2, "\u51FA\u53D1\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u5929");
+      var count9 = number2()["int"]().nonnegative().safe();
+      var pathSchema = object({
+        departed: count9,
+        landed: count9,
+        completed: count9,
+        returnAttempted: count9,
+        returned: count9,
+        returnCancelled: count9,
+        returnFailed: count9
+      }).strict().refine(function (p) {
+        return p.landed <= p.departed && p.completed <= p.landed && p.returnAttempted <= p.completed && p.returned <= p.returnAttempted && p.returnCancelled <= p.returnAttempted && p.returnFailed <= p.returnAttempted;
+      }, "\u8DE8\u7AEF\u95ED\u73AF\u8BA1\u6570\u4E0D\u4E00\u81F4");
+      var responseSchema6 = object(_extends({}, queryFields, {
+        queriedAt: timestamp8,
+        funnelVersion: literal(ADMIN_FUNNEL_ROUNDTRIP_VERSION),
+        paths: object({
+          adoption: pathSchema,
+          seed: pathSchema
+        }).strict()
+      })).strict().refine(function (value) {
+        return validWindow2(value) && value.to <= value.queriedAt;
+      }, "\u8DE8\u7AEF\u95ED\u73AF\u65F6\u95F4\u7A97\u53E3\u65E0\u6548");
+      var reference = string2().regex(ROUNDTRIP_REFERENCE_PATTERN);
+      var seedLinkRequest = union([object({
+        flowId: reference,
+        orderId: uuid2()
+      }).strict(), object({
+        flowId: reference,
+        plantingRequestId: uuid2()
+      }).strict()]);
+      var seedLinkResponse = object({
+        status: _enum(["linked", "unknown"])
+      }).strict();
+      var MAX_WINDOW_MS5 = 90 * 24 * 60 * 60 * 1e3;
+      var timestamp9 = string2().refine(function (value) {
         try {
           return new Date(value).toISOString() === value;
         } catch (_unused14) {
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count8 = number2()["int"]().nonnegative().safe();
-      var querySchema7 = object({
-        from: timestamp8,
-        to: timestamp8,
+      var count10 = number2()["int"]().nonnegative().safe();
+      var querySchema8 = object({
+        from: timestamp9,
+        to: timestamp9,
         guideId: _enum(["coin-farm", "real-farm"])
       }).strict().refine(function (value) {
         var duration4 = Date.parse(value.to) - Date.parse(value.from);
@@ -33439,23 +33735,23 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }, "\u5165\u7EC4\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
       var stepRowSchema = object({
         stepId: string2().min(1).max(32),
-        viewInstances: count8,
-        completeInstances: count8
+        viewInstances: count10,
+        completeInstances: count10
       }).strict();
       var versionRowSchema = object({
         /** 部分上报导致节点缺失时不发布该版本人数,保留可诊断原始计数。 */degraded: literal(true).optional(),
         guideVersion: string2().regex(/^\d{1,8}$/, "guideVersion \u5FC5\u987B\u662F 1-8 \u4F4D\u6570\u5B57"),
-        instances: count8,
-        players: count8,
-        practiceInstances: count8,
-        started: count8,
-        completed: count8,
-        skipped: count8,
-        exited: count8,
-        resumed: count8,
-        restarted: count8,
-        rewardAttempts: count8,
-        rewardFailures: count8,
+        instances: count10,
+        players: count10,
+        practiceInstances: count10,
+        started: count10,
+        completed: count10,
+        skipped: count10,
+        exited: count10,
+        resumed: count10,
+        restarted: count10,
+        rewardAttempts: count10,
+        rewardFailures: count10,
         steps: _array2(stepRowSchema).max(64)
       }).strict().refine(function (value) {
         return value.players <= value.instances && value.started <= value.instances && (value.degraded === true || value.completed <= value.started && value.skipped <= value.started && value.rewardFailures <= value.rewardAttempts && value.steps.every(function (step) {
@@ -33464,10 +33760,10 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }, {
         message: "\u5F15\u5BFC\u6F0F\u6597\u7248\u672C\u8BA1\u6570\u4E0D\u4E00\u81F4"
       });
-      var responseSchema6 = object({
-        from: timestamp8,
-        to: timestamp8,
-        queriedAt: timestamp8,
+      var responseSchema7 = object({
+        from: timestamp9,
+        to: timestamp9,
+        queriedAt: timestamp9,
         funnelVersion: literal("beta-v1"),
         metricVersion: string2().min(1).max(32),
         guideId: _enum(["coin-farm", "real-farm"]),
@@ -33476,61 +33772,61 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         return value.to <= value.queriedAt;
       }, "\u8FDB\u5165\u6F0F\u6597\u54CD\u5E94\u4E0D\u4E00\u81F4");
       var MAX_WINDOW_MS6 = 90 * 24 * 60 * 60 * 1e3;
-      var timestamp9 = string2().refine(function (value) {
+      var timestamp10 = string2().refine(function (value) {
         try {
           return new Date(value).toISOString() === value;
         } catch (_unused15) {
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count9 = number2()["int"]().nonnegative().safe();
+      var count11 = number2()["int"]().nonnegative().safe();
       var seconds3 = number2()["int"]().nonnegative().safe();
       var rateBp3 = number2()["int"]().nonnegative().max(1e4).safe();
-      var querySchema8 = object({
-        from: timestamp9,
-        to: timestamp9
+      var querySchema9 = object({
+        from: timestamp10,
+        to: timestamp10
       }).strict().refine(function (value) {
         var duration4 = Date.parse(value.to) - Date.parse(value.from);
         return duration4 > 0 && duration4 <= MAX_WINDOW_MS6;
       }, "\u5165\u7EC4\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
-      var responseSchema7 = object({
-        from: timestamp9,
-        to: timestamp9,
-        queriedAt: timestamp9,
+      var responseSchema8 = object({
+        from: timestamp10,
+        to: timestamp10,
+        queriedAt: timestamp10,
         funnelVersion: literal("beta-v1"),
         metricVersion: string2().min(1).max(32),
         ratesClosed: boolean2(),
         /** 部分过程缺失或订单关联未知。可证人数仍可读，流程速率不可发布。 */degraded: literal(true).optional(),
-        /** #1897:预计速率发布时刻(队列末位入组+观察窗+补报宽限);null=队列空或已届满。展示辅助元数据,口径不变。 */expectedRatePublishAt: timestamp9.nullable().optional(),
+        /** #1897:预计速率发布时刻(队列末位入组+观察窗+补报宽限);null=队列空或已届满。展示辅助元数据,口径不变。 */expectedRatePublishAt: timestamp10.nullable().optional(),
         /** 每项为去重玩家数；同一玩家可命中多个缺口或拥有多张订单。 */evidence: object({
-          missingEnter: count9,
-          missingPackage: count9,
-          missingJump: count9,
-          missingLanding: count9,
-          missingOrder: count9,
-          linkedOrder: count9,
-          linkedSuccess: count9,
-          unknownOrder: count9,
-          unknownSuccess: count9
+          missingEnter: count11,
+          missingPackage: count11,
+          missingJump: count11,
+          missingLanding: count11,
+          missingOrder: count11,
+          linkedOrder: count11,
+          linkedSuccess: count11,
+          unknownOrder: count11,
+          unknownSuccess: count11
         }).strict().optional(),
         queue: object({
-          entered: count9,
-          firstTime: count9,
-          withExistingEntitlement: count9
+          entered: count11,
+          firstTime: count11,
+          withExistingEntitlement: count11
         }).strict(),
         reached: object({
-          enter: count9,
-          packageView: count9,
-          jumpAttempt: count9,
-          serverConfirmedLanding: count9,
-          orderCreated: count9,
-          succeeded: count9,
-          entitlementGenerated: count9
+          enter: count11,
+          packageView: count11,
+          jumpAttempt: count11,
+          serverConfirmedLanding: count11,
+          orderCreated: count11,
+          succeeded: count11,
+          entitlementGenerated: count11
         }).strict(),
         /** 成交玩家的权益可用性三分列(合计=reached.succeeded);技术异常另标,不归正常等待。 */entitlement: object({
-          available: count9,
-          awaitingStart: count9,
-          anomalous: count9
+          available: count11,
+          awaitingStart: count11,
+          anomalous: count11
         }).strict(),
         /**
         * 结算分列(#2105 阶段 2,`mr-2026.11-funnel-r3` 起;订单口径,非人数):
@@ -33544,9 +33840,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         * failed/closed;退款 requested/processing/succeeded/failed。
         */
         settlement: object({
-          paymentPendingOrders: count9,
-          refundedOrdersSucceeded: count9,
-          refundedOrdersInFlight: count9
+          paymentPendingOrders: count11,
+          refundedOrdersSucceeded: count11,
+          refundedOrdersInFlight: count11
         }).strict(),
         rates: object({
           enterRateBp: rateBp3.nullable(),
@@ -33559,15 +33855,15 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           entryToOrderP95: seconds3.nullable()
         }).strict(),
         diagnostics: object({
-          /** 窗口内队列玩家发起的认养流程实例数(服务端签发);多次尝试在此体现。 */flows: count9,
+          /** 窗口内队列玩家发起的认养流程实例数(服务端签发);多次尝试在此体现。 */flows: count11,
           miniprogram: object({
-            rootView: count9,
-            internalView: count9,
-            soldOut: count9,
-            queryError: count9
+            rootView: count11,
+            internalView: count11,
+            soldOut: count11,
+            queryError: count11
           }).strict().optional(),
-          /** 窗口内队列玩家创建的认养订单数(≠玩家人数,不参与主图去重)。 */orders: count9,
-          playersWithRepeatOrders: count9
+          /** 窗口内队列玩家创建的认养订单数(≠玩家人数,不参与主图去重)。 */orders: count11,
+          playersWithRepeatOrders: count11
         }).strict()
       }).strict().refine(function (value) {
         var duration4 = Date.parse(value.to) - Date.parse(value.from);
@@ -33581,50 +33877,50 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }) : r.packageView <= r.enter && r.jumpAttempt <= r.packageView && r.serverConfirmedLanding <= r.jumpAttempt && r.orderCreated <= r.serverConfirmedLanding && r.succeeded <= r.orderCreated && r.entitlementGenerated <= r.succeeded) && value.entitlement.available + value.entitlement.awaitingStart + value.entitlement.anomalous === r.succeeded && value.settlement.paymentPendingOrders <= value.diagnostics.orders && value.settlement.refundedOrdersSucceeded <= value.diagnostics.orders && value.settlement.refundedOrdersInFlight <= value.diagnostics.orders && value.settlement.refundedOrdersSucceeded + value.settlement.refundedOrdersInFlight <= value.diagnostics.orders;
       }, "\u8BA4\u517B\u6F0F\u6597\u54CD\u5E94\u4E0D\u4E00\u81F4");
       var MAX_WINDOW_MS7 = 90 * 24 * 60 * 60 * 1e3;
-      var timestamp10 = string2().refine(function (value) {
+      var timestamp11 = string2().refine(function (value) {
         try {
           return new Date(value).toISOString() === value;
         } catch (_unused16) {
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count10 = number2()["int"]().nonnegative().safe();
+      var count12 = number2()["int"]().nonnegative().safe();
       var rateBp4 = number2()["int"]().nonnegative().max(1e4).safe();
-      var querySchema9 = object({
-        from: timestamp10,
-        to: timestamp10
+      var querySchema10 = object({
+        from: timestamp11,
+        to: timestamp11
       }).strict().refine(function (value) {
         var duration4 = Date.parse(value.to) - Date.parse(value.from);
         return duration4 > 0 && duration4 <= MAX_WINDOW_MS7;
       }, "\u5165\u7EC4\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
-      var responseSchema8 = object({
-        from: timestamp10,
-        to: timestamp10,
-        queriedAt: timestamp10,
+      var responseSchema9 = object({
+        from: timestamp11,
+        to: timestamp11,
+        queriedAt: timestamp11,
         funnelVersion: literal("beta-v1"),
         metricVersion: string2().min(1).max(32),
         ratesClosed: boolean2(),
-        /** #1897:D1/D7 中较早的预计发布时刻;null=队列空或两口径均已届满。展示辅助元数据,口径不变。 */expectedRatePublishAt: timestamp10.nullable().optional(),
+        /** #1897:D1/D7 中较早的预计发布时刻;null=队列空或两口径均已届满。展示辅助元数据,口径不变。 */expectedRatePublishAt: timestamp11.nullable().optional(),
         /** D1 速率是否已届满发布(D+1 日结束+宽限);恒不晚于 ratesClosed(D7 闸口)。 */d1RateClosed: boolean2(),
         queue: object({
-          entered: count10
+          entered: count12
         }).strict(),
-        reachedD1: count10,
-        reachedD7: count10,
-        replantedInWindow: count10,
-        harvestedInWindow: count10,
+        reachedD1: count12,
+        reachedD7: count12,
+        replantedInWindow: count12,
+        harvestedInWindow: count12,
         rates: object({
           d1RateBp: rateBp4.nullable(),
           d7RateBp: rateBp4.nullable(),
-          /** 两速率分母均=入组数,分列展示以满足各速率独立读数。 */d1Denominator: count10,
-          d7Denominator: count10
+          /** 两速率分母均=入组数,分列展示以满足各速率独立读数。 */d1Denominator: count12,
+          d7Denominator: count12
         }).strict()
       }).strict().refine(function (value) {
         var duration4 = Date.parse(value.to) - Date.parse(value.from);
         return duration4 > 0 && duration4 <= MAX_WINDOW_MS7 && value.to <= value.queriedAt && value.reachedD1 <= value.queue.entered && value.reachedD7 <= value.queue.entered && value.replantedInWindow <= value.queue.entered && value.harvestedInWindow <= value.queue.entered && (value.ratesClosed ? value.d1RateClosed : true) && value.rates.d1Denominator === value.queue.entered && value.rates.d7Denominator === value.queue.entered && (value.d1RateClosed ? value.rates.d1RateBp === null ? value.queue.entered === 0 || value.reachedD1 === 0 : value.queue.entered > 0 && Math.round(value.reachedD1 * 1e4 / value.queue.entered) === value.rates.d1RateBp : value.rates.d1RateBp === null) && (!value.ratesClosed || (value.rates.d7RateBp === null ? value.queue.entered === 0 || value.reachedD7 === 0 : value.queue.entered > 0 && Math.round(value.reachedD7 * 1e4 / value.queue.entered) === value.rates.d7RateBp));
       }, "\u56DE\u8BBF\u6F0F\u6597\u54CD\u5E94\u4E0D\u4E00\u81F4");
       var MAX_WINDOW_MS8 = 90 * 24 * 60 * 60 * 1e3;
-      var timestamp11 = string2().refine(function (value) {
+      var timestamp12 = string2().refine(function (value) {
         try {
           return new Date(value).toISOString() === value;
         } catch (_unused17) {
@@ -33632,9 +33928,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
       var FUNNEL_DROPOUT_STEPS = ["start", "login", "admission", "resources"];
-      var querySchema10 = object({
-        from: timestamp11,
-        to: timestamp11,
+      var querySchema11 = object({
+        from: timestamp12,
+        to: timestamp12,
         cursor: string2().min(1).max(64).optional(),
         limit: number2()["int"]().min(1).max(200)
       }).strict().refine(function (value) {
@@ -33643,67 +33939,67 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       }, "\u5165\u7EC4\u7A97\u53E3\u987B\u5927\u4E8E\u96F6\u4E14\u4E0D\u8D85\u8FC7 90 \u4E2A 24 \u5C0F\u65F6");
       var rowSchema = object({
         playerId: string2().uuid(),
-        entryAt: timestamp11,
+        entryAt: timestamp12,
         lastStep: _enum(FUNNEL_DROPOUT_STEPS),
-        lastEvidenceAt: timestamp11,
+        lastEvidenceAt: timestamp12,
         recoveredLater: boolean2()
       }).strict();
-      var responseSchema9 = object({
-        from: timestamp11,
-        to: timestamp11,
-        queriedAt: timestamp11,
+      var responseSchema10 = object({
+        from: timestamp12,
+        to: timestamp12,
+        queriedAt: timestamp12,
         items: _array2(rowSchema).max(200),
         nextCursor: string2().min(1).max(64).optional()
       }).strict().refine(function (value) {
         return value.to <= value.queriedAt;
       }, "\u6389\u961F\u4E0B\u94BB\u54CD\u5E94\u4E0D\u4E00\u81F4");
       var ADMIN_INGEST_HEALTH_MAX_HOURS = 168;
-      var timestamp12 = string2().refine(function (value) {
+      var timestamp13 = string2().refine(function (value) {
         try {
           return new Date(value).toISOString() === value;
         } catch (_unused18) {
           return false;
         }
       }, "\u65F6\u95F4\u5FC5\u987B\u662F\u89C4\u8303 UTC ISO \u65F6\u95F4");
-      var count11 = number2()["int"]().nonnegative().safe();
-      var querySchema11 = object({
+      var count13 = number2()["int"]().nonnegative().safe();
+      var querySchema12 = object({
         hours: number2()["int"]().min(1).max(ADMIN_INGEST_HEALTH_MAX_HOURS)
       }).strict();
       var bucketSchema = object({
-        bucketStart: timestamp12,
-        received: count11,
-        deduped: count11,
-        rejected: count11
+        bucketStart: timestamp13,
+        received: count13,
+        deduped: count13,
+        rejected: count13
       }).strict();
       var channelSchema = object({
         channel: _enum(["anonymous", "authenticated"]),
-        received: count11
+        received: count13
       }).strict();
       var eventTypeSchema = object({
         type: string2().min(1).max(32),
-        received: count11
+        received: count13
       }).strict();
       var dropCounterSchema = object({
-        /** 有丢弃记录的主体数(累计)。 */subjects: count11,
-        /** 累计丢弃事件条数(下限近似,与 telemetry_drop_counter 同源)。 */dropped: count11,
-        /** 最近一次累计时刻;null=尚无任何丢弃记录。 */lastReportedAt: timestamp12.nullable()
+        /** 有丢弃记录的主体数(累计)。 */subjects: count13,
+        /** 累计丢弃事件条数(下限近似,与 telemetry_drop_counter 同源)。 */dropped: count13,
+        /** 最近一次累计时刻;null=尚无任何丢弃记录。 */lastReportedAt: timestamp13.nullable()
       }).strict();
       var canarySchema = object({
-        lastAttemptAt: timestamp12.nullable(),
-        lastSuccessAt: timestamp12.nullable(),
-        lastFailureAt: timestamp12.nullable(),
-        consecutiveFailures: count11,
+        lastAttemptAt: timestamp13.nullable(),
+        lastSuccessAt: timestamp13.nullable(),
+        lastFailureAt: timestamp13.nullable(),
+        consecutiveFailures: count13,
         /** 最近一次失败原因(有界中文描述,无内部细节);null=最近一轮成功或尚未运行。 */lastFailureReason: string2().min(1).max(200).nullable()
       }).strict();
-      var responseSchema10 = object({
+      var responseSchema11 = object({
         hours: number2()["int"]().min(1).max(ADMIN_INGEST_HEALTH_MAX_HOURS),
-        queriedAt: timestamp12,
+        queriedAt: timestamp13,
         /** 采集开关生效值(缺省开启);关闭=断流(健康视图与 canary 都会体现)。 */ingestEnabled: boolean2(),
         /** 按小时桶升序;窗口内全部桶(无事件桶如实 0,不以缺桶冒充无数据)。 */buckets: _array2(bucketSchema).max(ADMIN_INGEST_HEALTH_MAX_HOURS),
         totals: object({
-          received: count11,
-          deduped: count11,
-          rejected: count11
+          received: count13,
+          deduped: count13,
+          rejected: count13
         }).strict(),
         /** 窗口合计按通道分列(两通道恒在,零值如实)。 */byChannel: _array2(channelSchema).max(2),
         /** 窗口合计按事件类型分列(仅列出有事件的类型;空=窗口零事件)。 */byEventType: _array2(eventTypeSchema).max(32),
@@ -33734,9 +34030,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var environment = _enum(["development", "test", "staging", "production"]);
       var channel = _enum(TELEMETRY_PACKAGE_CHANNELS);
       var id4 = string2().regex(/^[A-Za-z0-9_-]{8,64}$/, "\u8DDF\u8E2A\u6807\u8BC6\u65E0\u6548");
-      var count12 = _int2().nonnegative();
+      var count14 = _int2().nonnegative();
       var duration3 = _int2().min(0).max(36e5);
-      var timestamp13 = iso_exports.datetime();
+      var timestamp14 = iso_exports.datetime();
       var endAt = iso_exports.datetime({
         offset: true
       }).max(40).refine(function (value) {
@@ -33770,12 +34066,12 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         sessionId: id4.optional()
       });
       var totals = strictObject({
-        count: count12,
+        count: count14,
         p95Ms: duration3.nullable(),
-        slowCount: count12,
-        timeoutCount: count12,
-        retryCount: count12,
-        pendingCount: count12
+        slowCount: count14,
+        timeoutCount: count14,
+        retryCount: count14,
+        pendingCount: count14
       });
       var group = totals.extend({
         transport: _enum(networkTransports),
@@ -33783,9 +34079,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       });
       var span = strictObject({
         sessionId: string2().min(8).max(64),
-        eventSeq: count12,
-        occurredAt: timestamp13,
-        receivedAt: timestamp13,
+        eventSeq: count14,
+        occurredAt: timestamp14,
+        receivedAt: timestamp14,
         app: _enum(ADMIN_REPORT_APPS),
         build: string2().min(1).max(64),
         packageChannel: channel,
@@ -33803,8 +34099,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         headerServerMs: duration3.nullable()
       });
       var list = strictObject({
-        from: timestamp13,
-        to: timestamp13,
+        from: timestamp14,
+        to: timestamp14,
         slowThresholdMs: duration3,
         summary: totals,
         groups: _array2(group).max(30),
@@ -33813,8 +34109,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         truncated: boolean2()
       });
       var detail = strictObject({
-        from: timestamp13,
-        to: timestamp13,
+        from: timestamp14,
+        to: timestamp14,
         traceId: id4,
         ambiguous: boolean2(),
         rows: _array2(span).max(1e3),
@@ -33832,7 +34128,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var note = function note(x) {
         return typeof x === "string" && x.trim().length > 0 && x.trim().length <= 500;
       };
-      var amount7 = function amount7(x) {
+      var amount8 = function amount8(x) {
         return typeof x === "string" && /^(0|[1-9][0-9]*)$/.test(x) && x.length <= 16 && BigInt(x) <= BigInt(Number.MAX_SAFE_INTEGER);
       };
       var day = function day(x) {
@@ -33879,9 +34175,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function validUpgradeFees(q) {
         var _q$hosting$dueFen, _q$hosting;
         var line = function line(x) {
-          return isPlainRecord(x) && hasOnlyKeys(x, "newPriceFen", "creditFen", "dueFen", "endsAt") && amount7(x.newPriceFen) && amount7(x.creditFen) && amount7(x.dueFen) && iso8(x.endsAt) && BigInt(x.dueFen) === (BigInt(x.creditFen) >= BigInt(x.newPriceFen) ? 0n : BigInt(x.newPriceFen) - BigInt(x.creditFen));
+          return isPlainRecord(x) && hasOnlyKeys(x, "newPriceFen", "creditFen", "dueFen", "endsAt") && amount8(x.newPriceFen) && amount8(x.creditFen) && amount8(x.dueFen) && iso8(x.endsAt) && BigInt(x.dueFen) === (BigInt(x.creditFen) >= BigInt(x.newPriceFen) ? 0n : BigInt(x.newPriceFen) - BigInt(x.creditFen));
         };
-        return uuid20(q.targetSkuId) && area6(q.targetAreaM2) && day(q.effectiveOn) && line(q.land) && (q.hosting === null || line(q.hosting)) && amount7(q.totalFen) && BigInt(q.land.dueFen) + BigInt((_q$hosting$dueFen = (_q$hosting = q.hosting) == null ? void 0 : _q$hosting.dueFen) != null ? _q$hosting$dueFen : "0") === BigInt(q.totalFen);
+        return uuid20(q.targetSkuId) && area6(q.targetAreaM2) && day(q.effectiveOn) && line(q.land) && (q.hosting === null || line(q.hosting)) && amount8(q.totalFen) && BigInt(q.land.dueFen) + BigInt((_q$hosting$dueFen = (_q$hosting = q.hosting) == null ? void 0 : _q$hosting.dueFen) != null ? _q$hosting$dueFen : "0") === BigInt(q.totalFen);
       }
       function validateAdoptionUpgradeQuoteResult(value, includeEstimate, workOrder, paymentQuote) {
         if (includeEstimate === void 0) {
@@ -33915,7 +34211,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         if (!hasOnlyKeys.apply(void 0, [q, "targetSkuId", "targetAreaM2", "id", "expiresAt", "oldSite", "newSite", "effectiveOn", "land", "hosting", "totalFen", "notice"].concat(workOrderFields, paymentQuote ? ["payment"] : [])) || !validUpgradeFees(q) || !uuid20(q.id) || !iso8(q.expiresAt) || !text14(q.oldSite) || !text14(q.newSite) || !(q.notice === null || text14(q.notice))) return bad7();
         if (paymentQuote) {
           var p = q.payment;
-          if (!isPlainRecord(p) || !hasOnlyKeys(p, "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen") || !amount7(p.maxUsableDiamonds) || !amount7(p.appliedDiamonds) || !amount7(p.diamondDiscountFen) || !amount7(p.payableAmountFen) || BigInt(p.appliedDiamonds) > BigInt(p.maxUsableDiamonds) || p.appliedDiamonds === "0" !== (p.diamondDiscountFen === "0") || BigInt(p.diamondDiscountFen) + BigInt(p.payableAmountFen) !== BigInt(q.totalFen)) return bad7();
+          if (!isPlainRecord(p) || !hasOnlyKeys(p, "maxUsableDiamonds", "appliedDiamonds", "diamondDiscountFen", "payableAmountFen") || !amount8(p.maxUsableDiamonds) || !amount8(p.appliedDiamonds) || !amount8(p.diamondDiscountFen) || !amount8(p.payableAmountFen) || BigInt(p.appliedDiamonds) > BigInt(p.maxUsableDiamonds) || p.appliedDiamonds === "0" !== (p.diamondDiscountFen === "0") || BigInt(p.diamondDiscountFen) + BigInt(p.payableAmountFen) !== BigInt(q.totalFen)) return bad7();
         }
         return success(value);
       }
@@ -34007,36 +34303,36 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         after: uuid2().optional(),
         path: pathKey.optional(),
         scene: _enum(["game", "real"]).optional()
-      })).refine(function (_ref21) {
-        var from = _ref21.from,
-          to = _ref21.to;
+      })).refine(function (_ref22) {
+        var from = _ref22.from,
+          to = _ref22.to;
         return from <= to && Date.parse(to) - Date.parse(from) < 90 * 864e5;
-      }, "\u8BF7\u9009\u62E9\u6700\u591A 90 \u4E2A\u8FDE\u7EED\u5165\u7EC4\u65E5").refine(function (_ref22) {
-        var path = _ref22.path,
-          scene = _ref22.scene,
-          after = _ref22.after;
+      }, "\u8BF7\u9009\u62E9\u6700\u591A 90 \u4E2A\u8FDE\u7EED\u5165\u7EC4\u65E5").refine(function (_ref23) {
+        var path = _ref23.path,
+          scene = _ref23.scene,
+          after = _ref23.after;
         return !scene && !after || !!path;
       }, "\u67E5\u770B\u573A\u666F\u6210\u5458\u9700\u8981\u6307\u5B9A\u8DEF\u5F84");
       var scenePaths = _array2(strictObject({
         steps: _array2(_array2(sceneStep).min(1)),
         players: number2()["int"]().positive()
       }));
-      var count13 = number2()["int"]().nonnegative();
+      var count15 = number2()["int"]().nonnegative();
       var sceneObservation = strictObject({
         game: scenePaths,
         real: scenePaths,
-        clicked: count13,
-        reached: count13,
-        converted: count13,
+        clicked: count15,
+        reached: count15,
+        converted: count15,
         journeySteps: _array2(strictObject({
           pageId: string2().min(1).max(64),
           stepId: string2().min(1).max(64),
-          players: count13,
-          flows: count13
+          players: count15,
+          flows: count15
         })).optional(),
         groups: _array2(strictObject({
           segment: _enum(["paid", "entered", "unobserved"]),
-          players: count13,
+          players: count15,
           samples: _array2(strictObject({
             id: uuid2(),
             day: iso_exports.date()
@@ -34074,7 +34370,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           players: number2()["int"]().positive().safe()
         }))
       }));
-      var networkRoutes = ["/v1/admin/ad-placements", "/v1/admin/ad-placements/:id", "/v1/admin/adoption-upgrades", "/v1/admin/adoption-upgrades/:requestId", "/v1/admin/adoption-upgrades/:requestId/actions", "/v1/admin/adoptions", "/v1/admin/adoptions/:id/delivery-delay", "/v1/admin/adoptions/:id/end", "/v1/admin/agreements/:docId/versions", "/v1/admin/agreements/:docId/versions/:version", "/v1/admin/agreements/:docId/versions/:version/publish", "/v1/admin/ai/assistant", "/v1/admin/ai/assistant/stream", "/v1/admin/ai/conversations/:taskId", "/v1/admin/ai/operations", "/v1/admin/ai/operations/:id", "/v1/admin/ai/operations/:id/cancel", "/v1/admin/ai/operations/:id/execute", "/v1/admin/ai/status", "/v1/admin/ai/surveys/:code/versions/:version/questions/:stableKey/summary", "/v1/admin/ai/tasks", "/v1/admin/ai/tasks/:id", "/v1/admin/ai/tasks/:id/advance", "/v1/admin/ai/tasks/:id/resume", "/v1/admin/ai/tasks/:id/stop", "/v1/admin/alerts", "/v1/admin/alerts/:id/acknowledge", "/v1/admin/alerts/rules/:ruleId", "/v1/admin/analytics/activity", "/v1/admin/analytics/adoption-order-cohort", "/v1/admin/analytics/business", "/v1/admin/analytics/fulfillment", "/v1/admin/analytics/funnel", "/v1/admin/analytics/funnel/adoption", "/v1/admin/analytics/funnel/adoption-fulfillment", "/v1/admin/analytics/funnel/dropouts", "/v1/admin/analytics/funnel/entry", "/v1/admin/analytics/funnel/game-activation", "/v1/admin/analytics/funnel/game-activation/dropouts", "/v1/admin/analytics/funnel/game-activation/progress", "/v1/admin/analytics/funnel/game-replant", "/v1/admin/analytics/funnel/guide", "/v1/admin/analytics/funnel/journeys", "/v1/admin/analytics/funnel/play-paths", "/v1/admin/analytics/funnel/replay", "/v1/admin/analytics/gameplay", "/v1/admin/analytics/ingest-health", "/v1/admin/analytics/network-traces", "/v1/admin/analytics/network-traces/:traceId", "/v1/admin/analytics/online", "/v1/admin/analytics/operations", "/v1/admin/analytics/operations/segments/:kind/members", "/v1/admin/analytics/promo-codes", "/v1/admin/analytics/promo-codes/:id/disable", "/v1/admin/analytics/promo-codes/:id/observations", "/v1/admin/analytics/promo-source-facts", "/v1/admin/analytics/promo-source-facts/:playerId", "/v1/admin/analytics/quality", "/v1/admin/analytics/retention", "/v1/admin/audit-logs", "/v1/admin/audit-logs/:id", "/v1/admin/auth/logout", "/v1/admin/auth/logout-wechat", "/v1/admin/auth/password/login", "/v1/admin/capabilities", "/v1/admin/configs", "/v1/admin/configs/:key/versions", "/v1/admin/configs/:key/versions/:version", "/v1/admin/configs/:key/versions/:version/publish", "/v1/admin/dashboard/summary", "/v1/admin/deliveries", "/v1/admin/deliveries/:id", "/v1/admin/deliveries/:id/pickup-redeem", "/v1/admin/domains", "/v1/admin/domains/:domainId", "/v1/admin/domains/:domainId/field-staff", "/v1/admin/domains/:domainId/land/adjacencies", "/v1/admin/domains/:domainId/land/blocks", "/v1/admin/domains/:domainId/land/blocks/:blockId", "/v1/admin/domains/:domainId/land/blocks/:blockId/enabled", "/v1/admin/domains/:domainId/land/blocks/:blockId/reconciliation", "/v1/admin/domains/:domainId/land/snapshot", "/v1/admin/domains/:domainId/land/templates", "/v1/admin/domains/:domainId/land/units", "/v1/admin/domains/:domainId/land/units/:unitId", "/v1/admin/domains/:domainId/land/units/:unitId/enabled", "/v1/admin/domains/:domainId/land/units/:unitId/verification", "/v1/admin/domains/:domainId/land/units/batch", "/v1/admin/domains/:domainId/land/units/batch/preview", "/v1/admin/exports", "/v1/admin/exports/:jobId", "/v1/admin/exports/:jobId/download", "/v1/admin/farming-plans", "/v1/admin/farming-plans/:id/publish", "/v1/admin/farming-plans/:id/retire", "/v1/admin/farms", "/v1/admin/farms/:farmId", "/v1/admin/farms/:farmId/adoption-beds/:bedId/sign-code", "/v1/admin/farms/:farmId/eviction/cleanup-confirmation", "/v1/admin/farms/:farmId/eviction/notes", "/v1/admin/farms/:farmId/land-binding", "/v1/admin/farms/:farmId/layout-preview", "/v1/admin/farms/:farmId/layout-revisions", "/v1/admin/farms/:farmId/name", "/v1/admin/farms/:farmId/retirement", "/v1/admin/farms/:farmId/retirement-preview", "/v1/admin/field-operations/:id/corrections", "/v1/admin/field-operations/:id/evidence-corrections", "/v1/admin/fulfillment/advisories", "/v1/admin/fulfillment/advisories/:id", "/v1/admin/fulfillment/advisories/:id/evidence/:assetId/url", "/v1/admin/fulfillment/advisories/:id/withdraw", "/v1/admin/fulfillment/advisories/eligible-plantings", "/v1/admin/fulfillment/advisories/eligible-plantings/:plantingId/evidence/:assetId/url", "/v1/admin/fulfillment/beds/:bedId/field-records", "/v1/admin/fulfillment/beds/:bedId/field-records/:operationId/evidence/:assetId/url", "/v1/admin/fulfillment/beds/:bedId/field-records/:operationId/resolve", "/v1/admin/fulfillment/evictions", "/v1/admin/fulfillment/field-record-media/:assetId", "/v1/admin/fulfillment/photo-cases/:id/close", "/v1/admin/fulfillment/photo-request-sources", "/v1/admin/fulfillment/photo-request-sources/:id", "/v1/admin/fulfillment/photo-requests/:id/case", "/v1/admin/fulfillment/photo-requests/:id/case/disposition", "/v1/admin/fulfillment/photo-requests/:id/failure", "/v1/admin/fulfillment/photo-requests/:id/negotiations", "/v1/admin/fulfillment/photo-requests/:id/result", "/v1/admin/fulfillment/planting-requests", "/v1/admin/fulfillment/seed-planting-entitlements", "/v1/admin/fulfillment/seed-planting-entitlements/:entitlementId", "/v1/admin/fulfillment/seed-planting-entitlements/:entitlementId/cancel", "/v1/admin/fulfillment/task-assignees", "/v1/admin/fulfillment/task-farms", "/v1/admin/fulfillment/tasks", "/v1/admin/fulfillment/tasks/:id", "/v1/admin/fulfillment/tasks/:id/assign", "/v1/admin/fulfillment/tasks/:id/cancel", "/v1/admin/fulfillment/tasks/:id/claim", "/v1/admin/fulfillment/tasks/:id/complete", "/v1/admin/fulfillment/tasks/:id/evidence/:assetId/url", "/v1/admin/fulfillment/tasks/:id/exception", "/v1/admin/fulfillment/tasks/:id/location", "/v1/admin/fulfillment/tasks/:id/operations", "/v1/admin/fulfillment/tasks/:id/recover", "/v1/admin/fulfillment/tasks/:id/start", "/v1/admin/harvest-auto-allocation-anomalies", "/v1/admin/harvest-batches", "/v1/admin/harvest-batches/:id", "/v1/admin/harvest-batches/:id/allocation-releases", "/v1/admin/harvest-batches/:id/allocations", "/v1/admin/harvest-batches/:id/auto-allocation-anomaly-resolution", "/v1/admin/harvest-batches/:id/corrections", "/v1/admin/harvest-occurrences", "/v1/admin/harvest-occurrences/:id/reschedule", "/v1/admin/harvest-occurrences/:id/window-confirm", "/v1/admin/harvest-requests", "/v1/admin/harvest-rules/:id", "/v1/admin/hosting-entitlements/:id/needs", "/v1/admin/hosting-entitlements/:id/usage", "/v1/admin/hosting-usages/:id/rebind", "/v1/admin/invitation-exchanges", "/v1/admin/invitations/current", "/v1/admin/invitations/current/accept", "/v1/admin/invite-campaign/reviews", "/v1/admin/invite-campaign/reviews/:id", "/v1/admin/jobs", "/v1/admin/jobs/runs", "/v1/admin/layout-templates", "/v1/admin/market/buybacks", "/v1/admin/market/buybacks/:id", "/v1/admin/market/buybacks/:id/accept", "/v1/admin/market/buybacks/:id/reject", "/v1/admin/market/stock", "/v1/admin/market/stock/:id", "/v1/admin/market/stock/:id/losses", "/v1/admin/market/stock/loss-corrections", "/v1/admin/market/stock/loss-corrections/:id", "/v1/admin/market/stock/loss-corrections/:id/approve", "/v1/admin/market/stock/loss-corrections/:id/reject", "/v1/admin/market/stock/losses", "/v1/admin/market/stock/restorations", "/v1/admin/market/stock/restorations/:id", "/v1/admin/market/stock/restorations/:id/approve", "/v1/admin/market/stock/restorations/:id/reject", "/v1/admin/me", "/v1/admin/media/assets", "/v1/admin/media/assets/:id/archive", "/v1/admin/media/assets/:id/complete", "/v1/admin/media/assets/:id/review", "/v1/admin/media/assets/:id/source", "/v1/admin/media/assets/:id/url", "/v1/admin/media/evidence-candidates", "/v1/admin/media/reviewers/:staffId", "/v1/admin/media/upload-intents", "/v1/admin/notifications", "/v1/admin/notifications/official-account", "/v1/admin/orders", "/v1/admin/orders/:id", "/v1/admin/orders/:id/refunds", "/v1/admin/password-reset-exchanges", "/v1/admin/password-resets/current/complete", "/v1/admin/payments/:id/recheck", "/v1/admin/pickup-lookup", "/v1/admin/pickup-points", "/v1/admin/pickup-points/:id", "/v1/admin/platform/bucket-deletions/:deletionId", "/v1/admin/platform/bucket-deletions/:deletionId/retry", "/v1/admin/platform/buckets", "/v1/admin/platform/buckets/:id", "/v1/admin/platform/buckets/:id/deletion", "/v1/admin/platform/buckets/:id/deletions", "/v1/admin/platform/buckets/:id/sign-preview", "/v1/admin/platform/buckets/:id/verify", "/v1/admin/platform/credentials", "/v1/admin/platform/credentials/:id", "/v1/admin/platform/game-assets/objects", "/v1/admin/platform/game-assets/objects/preview-url", "/v1/admin/platform/mailers", "/v1/admin/platform/mailers/:id", "/v1/admin/platform/mailers/:id/test", "/v1/admin/platform/summary", "/v1/admin/player-reset-capability", "/v1/admin/players", "/v1/admin/players/:playerId", "/v1/admin/players/:playerId/ban", "/v1/admin/players/:playerId/cancel", "/v1/admin/players/:playerId/coin-adjustments", "/v1/admin/players/:playerId/diamond-adjustments", "/v1/admin/players/:playerId/ledger", "/v1/admin/players/:playerId/logs", "/v1/admin/players/:playerId/nickname", "/v1/admin/players/:playerId/purge", "/v1/admin/players/:playerId/test-reset", "/v1/admin/players/:playerId/unban", "/v1/admin/real-crops", "/v1/admin/real-crops/:cropId/harvest-rules", "/v1/admin/real-crops/:cropId/harvest-rules/default", "/v1/admin/real-crops/:id", "/v1/admin/real-crops/:id/enabled", "/v1/admin/real-crops/:id/knowledge", "/v1/admin/real-crops/:id/stages", "/v1/admin/real-crops/:id/visual-stages", "/v1/admin/real-plantings", "/v1/admin/real-plantings/:id", "/v1/admin/real-plantings/:id/cycle-yield-estimates", "/v1/admin/real-plantings/:id/demo-stage", "/v1/admin/real-plantings/:id/end", "/v1/admin/real-plantings/:id/harvest-plan", "/v1/admin/real-plantings/:id/harvest-rule-snapshot-correction", "/v1/admin/real-plantings/:id/harvest-windows", "/v1/admin/real-plantings/:id/plan-adjustment", "/v1/admin/real-plantings/:id/removal-closure", "/v1/admin/real-plantings/:id/removal-requests", "/v1/admin/real-plantings/:id/unsettled-items", "/v1/admin/reconciliations", "/v1/admin/refunds", "/v1/admin/refunds/:id", "/v1/admin/refunds/:id/approve", "/v1/admin/refunds/:id/execute", "/v1/admin/refunds/:id/hosting-decisions", "/v1/admin/refunds/:id/reject", "/v1/admin/service-cases", "/v1/admin/service-cases/:id", "/v1/admin/service-cases/:id/events", "/v1/admin/service-cases/:id/lifecycle", "/v1/admin/service-cases/:id/resolve", "/v1/admin/service-cases/field-tasks/:id", "/v1/admin/session-replays", "/v1/admin/session-replays/:id", "/v1/admin/session-replays/players", "/v1/admin/share-templates", "/v1/admin/share-templates/:id", "/v1/admin/share-templates/:id/archive", "/v1/admin/share-templates/:id/preview", "/v1/admin/share-templates/:id/publish", "/v1/admin/skus", "/v1/admin/skus/:id", "/v1/admin/skus/:id/publish", "/v1/admin/skus/:id/unpublish", "/v1/admin/staff", "/v1/admin/staff/:id", "/v1/admin/staff/:id/delete", "/v1/admin/staff/:id/disable", "/v1/admin/staff/:id/enable", "/v1/admin/staff/:id/identity", "/v1/admin/staff/:id/login-code", "/v1/admin/staff/:id/password-resets", "/v1/admin/staff/:id/phone", "/v1/admin/staff/:id/revoke-sessions", "/v1/admin/staff/:id/scopes", "/v1/admin/staff/identity/bind", "/v1/admin/staff/invitations", "/v1/admin/staff/invitations/:id/resend", "/v1/admin/staff/invitations/:id/revoke", "/v1/admin/surveys", "/v1/admin/surveys/:code/response-details", "/v1/admin/surveys/:code/responses", "/v1/admin/surveys/:code/versions", "/v1/admin/surveys/:code/versions/:version", "/v1/admin/surveys/:code/versions/:version/preview", "/v1/admin/surveys/:code/versions/:version/publish", "/v1/admin/surveys/:code/versions/:version/statistics", "/v1/admin/test-cleanup/execute", "/v1/admin/test-cleanup/preview", "/v1/admin/vegetable-gifts", "/v1/admin/vegetable-gifts/:id/recipient", "/v1/admin/vegetable-gifts/:id/ship", "/v1/admin/wallet/biz-types", "/v1/agreements", "/v1/agreements/:docId", "/v1/agreements/:docId/consent", "/v1/auth/session/admission", "/v1/auth/session/logout", "/v1/auth/session/renew", "/v1/auth/staff/phone-session", "/v1/auth/staff/wechat-session", "/v1/auth/trial", "/v1/auth/wechat", "/v1/bootstrap", "/v1/callbacks/payments/:channel", "/v1/callbacks/refunds/:channel", "/v1/checkout/quotes", "/v1/friend-blocks", "/v1/friend-cards", "/v1/friend-cards/:cardId", "/v1/friend-cards/:ticket/preview", "/v1/friend-cards/confirm", "/v1/friends", "/v1/friends/:friendId/atlas", "/v1/friends/:friendId/real-farm", "/v1/friends/activity", "/v1/friendships/block", "/v1/friendships/operations", "/v1/friendships/remove", "/v1/friendships/unblock", "/v1/game/achievements", "/v1/game/achievements/claim", "/v1/game/animal-orders", "/v1/game/animal-orders/claim", "/v1/game/animal-orders/submit", "/v1/game/atlas", "/v1/game/atlas/claim", "/v1/game/atlas/harvest-seeds", "/v1/game/atlas/rewards", "/v1/game/atlas/rewards/claim", "/v1/game/catalog", "/v1/game/checkin", "/v1/game/collection", "/v1/game/collection/harvest/:plantingId", "/v1/game/collection/mystery-shop/buy", "/v1/game/collection/treasure/open", "/v1/game/harvest-collection/daily", "/v1/game/harvest-collection/daily/claim", "/v1/game/inventory", "/v1/game/players/:playerId/care-actions", "/v1/game/starter-gift", "/v1/game/vegetable-gifts", "/v1/game/vegetable-gifts/claim", "/v1/game/vegetable-gifts/receive", "/v1/invite-campaign/participations", "/v1/invite-campaign/shares", "/v1/invite-campaign/shares/:shareId", "/v1/invites", "/v1/invites/accept", "/v1/market/products", "/v1/market/products/:id", "/v1/notifications/maturity-subscription", "/v1/notifications/official-account/binding", "/v1/notifications/official-account/callback", "/v1/notifications/official-account/onboarding", "/v1/notifications/official-account/promotion-preference", "/v1/notifications/official-account/reconcile", "/v1/notifications/real-advisory-subscription", "/v1/notifications/real-farm-subscription", "/v1/notifications/real-task-subscription", "/v1/notifications/real-workorder-subscription", "/v1/notifications/reminder-diagnostics", "/v1/notifications/subscription-options", "/v1/notifications/subscriptions", "/v1/orders", "/v1/orders/:id", "/v1/orders/:id/cancel", "/v1/orders/:id/payments", "/v1/orders/:id/payments/:paymentId/resume", "/v1/orders/:id/refunds", "/v1/payments/:id", "/v1/player/addresses", "/v1/player/addresses/:id", "/v1/player/addresses/:id/default", "/v1/player/addresses/wechat-phone", "/v1/player/adoption-upgrade/orders/:orderId", "/v1/player/adoptions", "/v1/player/adoptions/:id", "/v1/player/deliveries", "/v1/player/deliveries/:id", "/v1/player/deliveries/:id/cancel", "/v1/player/deliveries/:id/pickup-credential", "/v1/player/deliveries/:id/reschedule", "/v1/player/farm-domains", "/v1/player/farm-domains/:domainId/availability", "/v1/player/farm-domains/:id/detail", "/v1/player/farms", "/v1/player/farms/:farmId/adoption-upgrade", "/v1/player/farms/:farmId/adoption-upgrade/actions", "/v1/player/farms/:farmId/adoption-upgrade/orders", "/v1/player/farms/:farmId/adoption-upgrade/quotes", "/v1/player/farms/:farmId/land-location", "/v1/player/farms/:farmId/layout", "/v1/player/farms/:farmId/name", "/v1/player/farms/:farmId/tasks", "/v1/player/farms/renewal-options", "/v1/player/first-cycle/adoption", "/v1/player/first-cycle/offer", "/v1/player/fulfillment-tasks/:taskId", "/v1/player/fulfillment/advisories", "/v1/player/fulfillment/advisories/:advisoryId", "/v1/player/fulfillment/care-purchases", "/v1/player/fulfillment/harvest-batches", "/v1/player/fulfillment/harvest-batches/:id", "/v1/player/fulfillment/harvest-delivery-options", "/v1/player/fulfillment/harvest-requests", "/v1/player/fulfillment/harvest-requests/:id", "/v1/player/fulfillment/photo-request-sources", "/v1/player/fulfillment/photo-request-sources/:id", "/v1/player/fulfillment/pickup-availability", "/v1/player/fulfillment/pickup-options/:sourceId", "/v1/player/fulfillment/real-plantings/:id/harvest-options", "/v1/player/growth-tasks", "/v1/player/growth-tasks/:taskInstanceId/claim", "/v1/player/harvest-ranking", "/v1/player/hosting-entitlements", "/v1/player/hosting-entitlements/:id/usage", "/v1/player/hosting-harvest-confirms", "/v1/player/market/buyback/quotes", "/v1/player/market/buyback/quotes/:id", "/v1/player/market/buyback/quotes/:id/submit", "/v1/player/me", "/v1/player/me/analytics/adoption-flows", "/v1/player/me/analytics/adoption-flows/landing", "/v1/player/me/analytics/adoption-flows/order-link", "/v1/player/me/analytics/promo/resolve", "/v1/player/me/coin-farm-onboarding", "/v1/player/me/household-dining", "/v1/player/me/invite-reward", "/v1/player/me/masked-phone", "/v1/player/me/phone-binding", "/v1/player/me/real-farm-onboarding", "/v1/player/me/real-farm-onboarding/reward", "/v1/player/media/:mediaId/download-url", "/v1/player/notification-box", "/v1/player/notification-box/:id", "/v1/player/notification-box/:id/read", "/v1/player/notification-box/advisory/:id/read", "/v1/player/notification-box/unread-count", "/v1/player/notification-box/workorders/:farmId", "/v1/player/orders/:id/photo-request-source", "/v1/player/photo-requests/:id/appeals", "/v1/player/photo-requests/:id/negotiations", "/v1/player/photo-requests/:id/result", "/v1/player/plantable-crops", "/v1/player/planting-plans", "/v1/player/planting-requests", "/v1/player/plantings/:id/photo-allowance", "/v1/player/plantings/:plantingId/photos", "/v1/player/plantings/:plantingId/timeline", "/v1/player/progression", "/v1/player/real-crops/:cropId/knowledge", "/v1/player/real-farm-guide-catalog", "/v1/player/real-plantings/:id/plan", "/v1/player/real-plantings/:id/preference", "/v1/player/removal-requests", "/v1/player/seed-planting-entitlements/:entitlementId/cancel", "/v1/player/seed-planting-entitlements/:entitlementId/retry-refund", "/v1/player/seed-planting/orders", "/v1/player/seed-planting/orders/:id", "/v1/player/seed-planting/quotes", "/v1/player/seed-planting/service-quotes", "/v1/player/session-replay/policy", "/v1/player/session-replays", "/v1/player/skus", "/v1/player/skus/:id", "/v1/public/plots/:bedId", "/v1/recharge-orders", "/v1/recharge-plans", "/v1/refunds/:id", "/v1/share-contents", "/v1/share-contents/:shareId", "/v1/share-contents/:shareId/background", "/v1/surveys/:code/exposures", "/v1/surveys/:code/responses", "/v1/surveys/:code/schema", "/v1/surveys/eligible", "/v1/surveys/mine", "/v1/telemetry/batches", "/v1/telemetry/client-errors", "/v1/uploads", "/v1/uploads/:id/complete", "/v1/uploads/wechat-avatar", "/v1/wallet", "/v1/wallet/exchange-options", "/v1/wallet/exchange-quotes", "/v1/wallet/exchanges", "/v1/wallet/ledger"];
+      var networkRoutes = ["/v1/admin/ad-placements", "/v1/admin/ad-placements/:id", "/v1/admin/adoption-upgrades", "/v1/admin/adoption-upgrades/:requestId", "/v1/admin/adoption-upgrades/:requestId/actions", "/v1/admin/adoptions", "/v1/admin/adoptions/:id/delivery-delay", "/v1/admin/adoptions/:id/end", "/v1/admin/agreements/:docId/versions", "/v1/admin/agreements/:docId/versions/:version", "/v1/admin/agreements/:docId/versions/:version/publish", "/v1/admin/ai/assistant", "/v1/admin/ai/assistant/stream", "/v1/admin/ai/conversations/:taskId", "/v1/admin/ai/operations", "/v1/admin/ai/operations/:id", "/v1/admin/ai/operations/:id/cancel", "/v1/admin/ai/operations/:id/execute", "/v1/admin/ai/status", "/v1/admin/ai/surveys/:code/versions/:version/questions/:stableKey/summary", "/v1/admin/ai/tasks", "/v1/admin/ai/tasks/:id", "/v1/admin/ai/tasks/:id/advance", "/v1/admin/ai/tasks/:id/resume", "/v1/admin/ai/tasks/:id/stop", "/v1/admin/alerts", "/v1/admin/alerts/:id/acknowledge", "/v1/admin/alerts/rules/:ruleId", "/v1/admin/analytics/activity", "/v1/admin/analytics/adoption-order-cohort", "/v1/admin/analytics/business", "/v1/admin/analytics/fulfillment", "/v1/admin/analytics/funnel", "/v1/admin/analytics/funnel/adoption", "/v1/admin/analytics/funnel/adoption-fulfillment", "/v1/admin/analytics/funnel/dropouts", "/v1/admin/analytics/funnel/entry", "/v1/admin/analytics/funnel/game-activation", "/v1/admin/analytics/funnel/game-activation/dropouts", "/v1/admin/analytics/funnel/game-activation/progress", "/v1/admin/analytics/funnel/game-replant", "/v1/admin/analytics/funnel/guide", "/v1/admin/analytics/funnel/journeys", "/v1/admin/analytics/funnel/play-paths", "/v1/admin/analytics/funnel/replay", "/v1/admin/analytics/gameplay", "/v1/admin/analytics/ingest-health", "/v1/admin/analytics/network-traces", "/v1/admin/analytics/network-traces/:traceId", "/v1/admin/analytics/online", "/v1/admin/analytics/operations", "/v1/admin/analytics/operations/segments/:kind/members", "/v1/admin/analytics/promo-codes", "/v1/admin/analytics/promo-codes/:id/disable", "/v1/admin/analytics/promo-codes/:id/observations", "/v1/admin/analytics/promo-source-facts", "/v1/admin/analytics/promo-source-facts/:playerId", "/v1/admin/analytics/quality", "/v1/admin/analytics/retention", "/v1/admin/audit-logs", "/v1/admin/audit-logs/:id", "/v1/admin/auth/logout", "/v1/admin/auth/logout-wechat", "/v1/admin/auth/password/login", "/v1/admin/capabilities", "/v1/admin/configs", "/v1/admin/configs/:key/versions", "/v1/admin/configs/:key/versions/:version", "/v1/admin/configs/:key/versions/:version/publish", "/v1/admin/dashboard/summary", "/v1/admin/deliveries", "/v1/admin/deliveries/:id", "/v1/admin/deliveries/:id/pickup-redeem", "/v1/admin/domains", "/v1/admin/domains/:domainId", "/v1/admin/domains/:domainId/field-staff", "/v1/admin/domains/:domainId/land/adjacencies", "/v1/admin/domains/:domainId/land/blocks", "/v1/admin/domains/:domainId/land/blocks/:blockId", "/v1/admin/domains/:domainId/land/blocks/:blockId/enabled", "/v1/admin/domains/:domainId/land/blocks/:blockId/reconciliation", "/v1/admin/domains/:domainId/land/snapshot", "/v1/admin/domains/:domainId/land/templates", "/v1/admin/domains/:domainId/land/units", "/v1/admin/domains/:domainId/land/units/:unitId", "/v1/admin/domains/:domainId/land/units/:unitId/enabled", "/v1/admin/domains/:domainId/land/units/:unitId/verification", "/v1/admin/domains/:domainId/land/units/batch", "/v1/admin/domains/:domainId/land/units/batch/preview", "/v1/admin/exports", "/v1/admin/exports/:jobId", "/v1/admin/exports/:jobId/download", "/v1/admin/farming-plans", "/v1/admin/farming-plans/:id/publish", "/v1/admin/farming-plans/:id/retire", "/v1/admin/farms", "/v1/admin/farms/:farmId", "/v1/admin/farms/:farmId/adoption-beds/:bedId/sign-code", "/v1/admin/farms/:farmId/description", "/v1/admin/farms/:farmId/eviction/cleanup-confirmation", "/v1/admin/farms/:farmId/eviction/notes", "/v1/admin/farms/:farmId/land-binding", "/v1/admin/farms/:farmId/layout-preview", "/v1/admin/farms/:farmId/layout-revisions", "/v1/admin/farms/:farmId/name", "/v1/admin/farms/:farmId/retirement", "/v1/admin/farms/:farmId/retirement-preview", "/v1/admin/field-operations/:id/corrections", "/v1/admin/field-operations/:id/evidence-corrections", "/v1/admin/fulfillment/advisories", "/v1/admin/fulfillment/advisories/:id", "/v1/admin/fulfillment/advisories/:id/evidence/:assetId/url", "/v1/admin/fulfillment/advisories/:id/withdraw", "/v1/admin/fulfillment/advisories/eligible-plantings", "/v1/admin/fulfillment/advisories/eligible-plantings/:plantingId/evidence/:assetId/url", "/v1/admin/fulfillment/beds/:bedId/field-records", "/v1/admin/fulfillment/beds/:bedId/field-records/:operationId/evidence/:assetId/url", "/v1/admin/fulfillment/beds/:bedId/field-records/:operationId/resolve", "/v1/admin/fulfillment/evictions", "/v1/admin/fulfillment/field-record-media/:assetId", "/v1/admin/fulfillment/photo-cases/:id/close", "/v1/admin/fulfillment/photo-request-sources", "/v1/admin/fulfillment/photo-request-sources/:id", "/v1/admin/fulfillment/photo-requests/:id/case", "/v1/admin/fulfillment/photo-requests/:id/case/disposition", "/v1/admin/fulfillment/photo-requests/:id/failure", "/v1/admin/fulfillment/photo-requests/:id/negotiations", "/v1/admin/fulfillment/photo-requests/:id/result", "/v1/admin/fulfillment/planting-requests", "/v1/admin/fulfillment/seed-planting-entitlements", "/v1/admin/fulfillment/seed-planting-entitlements/:entitlementId", "/v1/admin/fulfillment/seed-planting-entitlements/:entitlementId/cancel", "/v1/admin/fulfillment/seed-planting-entitlements/:entitlementId/cancellation-case", "/v1/admin/fulfillment/task-assignees", "/v1/admin/fulfillment/task-farms", "/v1/admin/fulfillment/tasks", "/v1/admin/fulfillment/tasks/:id", "/v1/admin/fulfillment/tasks/:id/assign", "/v1/admin/fulfillment/tasks/:id/cancel", "/v1/admin/fulfillment/tasks/:id/claim", "/v1/admin/fulfillment/tasks/:id/complete", "/v1/admin/fulfillment/tasks/:id/evidence/:assetId/url", "/v1/admin/fulfillment/tasks/:id/exception", "/v1/admin/fulfillment/tasks/:id/location", "/v1/admin/fulfillment/tasks/:id/operations", "/v1/admin/fulfillment/tasks/:id/recover", "/v1/admin/fulfillment/tasks/:id/start", "/v1/admin/harvest-auto-allocation-anomalies", "/v1/admin/harvest-batches", "/v1/admin/harvest-batches/:id", "/v1/admin/harvest-batches/:id/allocation-releases", "/v1/admin/harvest-batches/:id/allocations", "/v1/admin/harvest-batches/:id/auto-allocation-anomaly-resolution", "/v1/admin/harvest-batches/:id/corrections", "/v1/admin/harvest-occurrences", "/v1/admin/harvest-occurrences/:id/reschedule", "/v1/admin/harvest-occurrences/:id/window-confirm", "/v1/admin/harvest-requests", "/v1/admin/harvest-rules/:id", "/v1/admin/hosting-entitlements/:id/needs", "/v1/admin/hosting-entitlements/:id/usage", "/v1/admin/hosting-usages/:id/rebind", "/v1/admin/invitation-exchanges", "/v1/admin/invitations/current", "/v1/admin/invitations/current/accept", "/v1/admin/invite-campaign/reviews", "/v1/admin/invite-campaign/reviews/:id", "/v1/admin/jobs", "/v1/admin/jobs/runs", "/v1/admin/layout-templates", "/v1/admin/market/buybacks", "/v1/admin/market/buybacks/:id", "/v1/admin/market/buybacks/:id/accept", "/v1/admin/market/buybacks/:id/reject", "/v1/admin/market/stock", "/v1/admin/market/stock/:id", "/v1/admin/market/stock/:id/losses", "/v1/admin/market/stock/loss-corrections", "/v1/admin/market/stock/loss-corrections/:id", "/v1/admin/market/stock/loss-corrections/:id/approve", "/v1/admin/market/stock/loss-corrections/:id/reject", "/v1/admin/market/stock/losses", "/v1/admin/market/stock/restorations", "/v1/admin/market/stock/restorations/:id", "/v1/admin/market/stock/restorations/:id/approve", "/v1/admin/market/stock/restorations/:id/reject", "/v1/admin/me", "/v1/admin/media/assets", "/v1/admin/media/assets/:id/archive", "/v1/admin/media/assets/:id/complete", "/v1/admin/media/assets/:id/review", "/v1/admin/media/assets/:id/source", "/v1/admin/media/assets/:id/url", "/v1/admin/media/evidence-candidates", "/v1/admin/media/reviewers/:staffId", "/v1/admin/media/upload-intents", "/v1/admin/notifications", "/v1/admin/notifications/official-account", "/v1/admin/orders", "/v1/admin/orders/:id", "/v1/admin/orders/:id/refunds", "/v1/admin/password-reset-exchanges", "/v1/admin/password-resets/current/complete", "/v1/admin/payments/:id/recheck", "/v1/admin/pickup-lookup", "/v1/admin/pickup-points", "/v1/admin/pickup-points/:id", "/v1/admin/platform/bucket-deletions/:deletionId", "/v1/admin/platform/bucket-deletions/:deletionId/retry", "/v1/admin/platform/buckets", "/v1/admin/platform/buckets/:id", "/v1/admin/platform/buckets/:id/deletion", "/v1/admin/platform/buckets/:id/deletions", "/v1/admin/platform/buckets/:id/sign-preview", "/v1/admin/platform/buckets/:id/verify", "/v1/admin/platform/credentials", "/v1/admin/platform/credentials/:id", "/v1/admin/platform/game-assets/objects", "/v1/admin/platform/game-assets/objects/preview-url", "/v1/admin/platform/mailers", "/v1/admin/platform/mailers/:id", "/v1/admin/platform/mailers/:id/test", "/v1/admin/platform/summary", "/v1/admin/player-reset-capability", "/v1/admin/players", "/v1/admin/players/:playerId", "/v1/admin/players/:playerId/ban", "/v1/admin/players/:playerId/cancel", "/v1/admin/players/:playerId/coin-adjustments", "/v1/admin/players/:playerId/diamond-adjustments", "/v1/admin/players/:playerId/ledger", "/v1/admin/players/:playerId/logs", "/v1/admin/players/:playerId/nickname", "/v1/admin/players/:playerId/purge", "/v1/admin/players/:playerId/test-reset", "/v1/admin/players/:playerId/unban", "/v1/admin/real-crops", "/v1/admin/real-crops/:cropId/harvest-rules", "/v1/admin/real-crops/:cropId/harvest-rules/default", "/v1/admin/real-crops/:id", "/v1/admin/real-crops/:id/enabled", "/v1/admin/real-crops/:id/knowledge", "/v1/admin/real-crops/:id/stages", "/v1/admin/real-crops/:id/visual-stages", "/v1/admin/real-crops/summary", "/v1/admin/real-plantings", "/v1/admin/real-plantings/:id", "/v1/admin/real-plantings/:id/cycle-yield-estimates", "/v1/admin/real-plantings/:id/demo-stage", "/v1/admin/real-plantings/:id/end", "/v1/admin/real-plantings/:id/harvest-plan", "/v1/admin/real-plantings/:id/harvest-rule-snapshot-correction", "/v1/admin/real-plantings/:id/harvest-windows", "/v1/admin/real-plantings/:id/plan-adjustment", "/v1/admin/real-plantings/:id/removal-closure", "/v1/admin/real-plantings/:id/removal-requests", "/v1/admin/real-plantings/:id/unsettled-items", "/v1/admin/reconciliations", "/v1/admin/refunds", "/v1/admin/refunds/:id", "/v1/admin/refunds/:id/approve", "/v1/admin/refunds/:id/execute", "/v1/admin/refunds/:id/hosting-decisions", "/v1/admin/refunds/:id/reject", "/v1/admin/service-cases", "/v1/admin/service-cases/:id", "/v1/admin/service-cases/:id/events", "/v1/admin/service-cases/:id/lifecycle", "/v1/admin/service-cases/:id/resolve", "/v1/admin/service-cases/field-tasks/:id", "/v1/admin/session-replays", "/v1/admin/session-replays/:id", "/v1/admin/session-replays/players", "/v1/admin/share-templates", "/v1/admin/share-templates/:id", "/v1/admin/share-templates/:id/archive", "/v1/admin/share-templates/:id/preview", "/v1/admin/share-templates/:id/publish", "/v1/admin/skus", "/v1/admin/skus/:id", "/v1/admin/skus/:id/publish", "/v1/admin/skus/:id/unpublish", "/v1/admin/staff", "/v1/admin/staff/:id", "/v1/admin/staff/:id/delete", "/v1/admin/staff/:id/disable", "/v1/admin/staff/:id/enable", "/v1/admin/staff/:id/identity", "/v1/admin/staff/:id/login-code", "/v1/admin/staff/:id/password-resets", "/v1/admin/staff/:id/phone", "/v1/admin/staff/:id/revoke-sessions", "/v1/admin/staff/:id/scopes", "/v1/admin/staff/identity/bind", "/v1/admin/staff/invitations", "/v1/admin/staff/invitations/:id/resend", "/v1/admin/staff/invitations/:id/revoke", "/v1/admin/surveys", "/v1/admin/surveys/:code/response-details", "/v1/admin/surveys/:code/responses", "/v1/admin/surveys/:code/versions", "/v1/admin/surveys/:code/versions/:version", "/v1/admin/surveys/:code/versions/:version/preview", "/v1/admin/surveys/:code/versions/:version/publish", "/v1/admin/surveys/:code/versions/:version/statistics", "/v1/admin/test-cleanup/execute", "/v1/admin/test-cleanup/preview", "/v1/admin/vegetable-gifts", "/v1/admin/vegetable-gifts/:id/recipient", "/v1/admin/vegetable-gifts/:id/ship", "/v1/admin/wallet/biz-types", "/v1/agreements", "/v1/agreements/:docId", "/v1/agreements/:docId/consent", "/v1/auth/session/admission", "/v1/auth/session/logout", "/v1/auth/session/renew", "/v1/auth/staff/phone-session", "/v1/auth/staff/wechat-session", "/v1/auth/trial", "/v1/auth/wechat", "/v1/bootstrap", "/v1/callbacks/payments/:channel", "/v1/callbacks/refunds/:channel", "/v1/checkout/quotes", "/v1/friend-blocks", "/v1/friend-cards", "/v1/friend-cards/:cardId", "/v1/friend-cards/:ticket/preview", "/v1/friend-cards/confirm", "/v1/friends", "/v1/friends/:friendId/atlas", "/v1/friends/:friendId/real-farm", "/v1/friends/activity", "/v1/friendships/block", "/v1/friendships/operations", "/v1/friendships/remove", "/v1/friendships/unblock", "/v1/game/achievements", "/v1/game/achievements/claim", "/v1/game/animal-orders", "/v1/game/animal-orders/claim", "/v1/game/animal-orders/submit", "/v1/game/atlas", "/v1/game/atlas/claim", "/v1/game/atlas/harvest-seeds", "/v1/game/atlas/rewards", "/v1/game/atlas/rewards/claim", "/v1/game/catalog", "/v1/game/checkin", "/v1/game/collection", "/v1/game/collection/harvest/:plantingId", "/v1/game/collection/mystery-shop/buy", "/v1/game/collection/treasure/open", "/v1/game/harvest-collection/daily", "/v1/game/harvest-collection/daily/claim", "/v1/game/inventory", "/v1/game/players/:playerId/care-actions", "/v1/game/starter-gift", "/v1/game/vegetable-gifts", "/v1/game/vegetable-gifts/claim", "/v1/game/vegetable-gifts/receive", "/v1/invite-campaign/participations", "/v1/invite-campaign/shares", "/v1/invite-campaign/shares/:shareId", "/v1/invites", "/v1/invites/accept", "/v1/market/products", "/v1/market/products/:id", "/v1/notifications/maturity-subscription", "/v1/notifications/official-account/binding", "/v1/notifications/official-account/callback", "/v1/notifications/official-account/onboarding", "/v1/notifications/official-account/promotion-preference", "/v1/notifications/official-account/reconcile", "/v1/notifications/real-advisory-subscription", "/v1/notifications/real-farm-subscription", "/v1/notifications/real-task-subscription", "/v1/notifications/real-workorder-subscription", "/v1/notifications/reminder-diagnostics", "/v1/notifications/subscription-options", "/v1/notifications/subscriptions", "/v1/orders", "/v1/orders/:id", "/v1/orders/:id/cancel", "/v1/orders/:id/payments", "/v1/orders/:id/payments/:paymentId/resume", "/v1/orders/:id/refunds", "/v1/payments/:id", "/v1/player/addresses", "/v1/player/addresses/:id", "/v1/player/addresses/:id/default", "/v1/player/addresses/wechat-phone", "/v1/player/adoption-upgrade/orders/:orderId", "/v1/player/adoptions", "/v1/player/adoptions/:id", "/v1/player/deliveries", "/v1/player/deliveries/:id", "/v1/player/deliveries/:id/cancel", "/v1/player/deliveries/:id/pickup-credential", "/v1/player/deliveries/:id/reschedule", "/v1/player/farm-domains", "/v1/player/farm-domains/:domainId/availability", "/v1/player/farm-domains/:id/detail", "/v1/player/farms", "/v1/player/farms/:farmId/adoption-upgrade", "/v1/player/farms/:farmId/adoption-upgrade/actions", "/v1/player/farms/:farmId/adoption-upgrade/orders", "/v1/player/farms/:farmId/adoption-upgrade/quotes", "/v1/player/farms/:farmId/land-location", "/v1/player/farms/:farmId/layout", "/v1/player/farms/:farmId/name", "/v1/player/farms/:farmId/tasks", "/v1/player/farms/renewal-options", "/v1/player/first-cycle/adoption", "/v1/player/first-cycle/offer", "/v1/player/fulfillment-tasks/:taskId", "/v1/player/fulfillment/advisories", "/v1/player/fulfillment/advisories/:advisoryId", "/v1/player/fulfillment/care-purchases", "/v1/player/fulfillment/harvest-batches", "/v1/player/fulfillment/harvest-batches/:id", "/v1/player/fulfillment/harvest-delivery-options", "/v1/player/fulfillment/harvest-requests", "/v1/player/fulfillment/harvest-requests/:id", "/v1/player/fulfillment/photo-request-sources", "/v1/player/fulfillment/photo-request-sources/:id", "/v1/player/fulfillment/pickup-availability", "/v1/player/fulfillment/pickup-options/:sourceId", "/v1/player/fulfillment/real-plantings/:id/harvest-options", "/v1/player/growth-tasks", "/v1/player/growth-tasks/:taskInstanceId/claim", "/v1/player/harvest-ranking", "/v1/player/hosting-entitlements", "/v1/player/hosting-entitlements/:id/usage", "/v1/player/hosting-harvest-confirms", "/v1/player/market/buyback/quotes", "/v1/player/market/buyback/quotes/:id", "/v1/player/market/buyback/quotes/:id/submit", "/v1/player/me", "/v1/player/me/analytics/adoption-flows", "/v1/player/me/analytics/adoption-flows/landing", "/v1/player/me/analytics/adoption-flows/order-link", "/v1/player/me/analytics/promo/resolve", "/v1/player/me/coin-farm-onboarding", "/v1/player/me/household-dining", "/v1/player/me/invite-reward", "/v1/player/me/masked-phone", "/v1/player/me/phone-binding", "/v1/player/me/real-farm-onboarding", "/v1/player/me/real-farm-onboarding/reward", "/v1/player/media/:mediaId/download-url", "/v1/player/notification-box", "/v1/player/notification-box/:id", "/v1/player/notification-box/:id/read", "/v1/player/notification-box/advisory/:id/read", "/v1/player/notification-box/unread-count", "/v1/player/notification-box/workorders/:farmId", "/v1/player/orders/:id/photo-request-source", "/v1/player/photo-requests/:id/appeals", "/v1/player/photo-requests/:id/negotiations", "/v1/player/photo-requests/:id/result", "/v1/player/plantable-crops", "/v1/player/planting-plans", "/v1/player/planting-requests", "/v1/player/plantings/:id/photo-allowance", "/v1/player/plantings/:plantingId/photos", "/v1/player/plantings/:plantingId/timeline", "/v1/player/progression", "/v1/player/real-crops/:cropId/knowledge", "/v1/player/real-farm-guide-catalog", "/v1/player/real-plantings/:id/plan", "/v1/player/real-plantings/:id/preference", "/v1/player/removal-requests", "/v1/player/seed-planting-entitlements/:entitlementId/cancel", "/v1/player/seed-planting-entitlements/:entitlementId/retry-refund", "/v1/player/seed-planting/orders", "/v1/player/seed-planting/orders/:id", "/v1/player/seed-planting/quotes", "/v1/player/seed-planting/service-quotes", "/v1/player/session-replay/policy", "/v1/player/session-replays", "/v1/player/session-replays/journey-events", "/v1/player/skus", "/v1/player/skus/:id", "/v1/public/plots/:bedId", "/v1/recharge-orders", "/v1/recharge-plans", "/v1/refunds/:id", "/v1/share-contents", "/v1/share-contents/:shareId", "/v1/share-contents/:shareId/background", "/v1/surveys/:code/exposures", "/v1/surveys/:code/responses", "/v1/surveys/:code/schema", "/v1/surveys/eligible", "/v1/surveys/mine", "/v1/telemetry/batches", "/v1/telemetry/client-errors", "/v1/uploads", "/v1/uploads/:id/complete", "/v1/uploads/wechat-avatar", "/v1/wallet", "/v1/wallet/exchange-options", "/v1/wallet/exchange-quotes", "/v1/wallet/exchanges", "/v1/wallet/ledger"];
       var exact = new Set(networkRoutes);
       var parameterized = networkRoutes.filter(function (route) {
         return route.includes(":");
@@ -34130,8 +34426,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function createResourceResolver(bindings) {
         return {
           resolve: function resolve(id5) {
-            for (var _iterator122 = _createForOfIteratorHelperLoose(bindings), _step122; !(_step122 = _iterator122()).done;) {
-              var binding = _step122.value;
+            for (var _iterator121 = _createForOfIteratorHelperLoose(bindings), _step121; !(_step121 = _iterator121()).done;) {
+              var binding = _step121.value;
               if (binding.ids.includes(id5)) {
                 return {
                   kind: "bound",
@@ -34141,9 +34437,9 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
                 };
               }
             }
-            for (var _iterator123 = _createForOfIteratorHelperLoose(bindings), _step123; !(_step123 = _iterator123()).done;) {
+            for (var _iterator122 = _createForOfIteratorHelperLoose(bindings), _step122; !(_step122 = _iterator122()).done;) {
               var _binding$aliases;
-              var _binding = _step123.value;
+              var _binding = _step122.value;
               if ((_binding$aliases = _binding.aliases) != null && _binding$aliases.includes(id5)) {
                 return {
                   kind: "bound",
@@ -34263,8 +34559,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       function harvestBlockReasonView(code5) {
         return statusView(code5, HARVEST_BLOCK_REASON_LABELS);
       }
-      function walletAccountView(response, currency) {
-        var found = response.accounts.find(function (account) {
+      function walletAccountView(response2, currency) {
+        var found = response2.accounts.find(function (account) {
           return account.currency === currency;
         });
         return found ? {
@@ -34279,18 +34575,18 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           frozen: ""
         };
       }
-      function exchangeWholeDiamondUnit(response) {
-        var coins = BigInt(response.rateCoinAmount);
-        var diamonds = BigInt(response.rateDiamondAmount);
+      function exchangeWholeDiamondUnit(response2) {
+        var coins = BigInt(response2.rateCoinAmount);
+        var diamonds = BigInt(response2.rateDiamondAmount);
         if (coins < 0n || diamonds <= 0n) {
-          throw new MappingError("\u5151\u6362\u6BD4\u4F8B\u5F62\u6001\u975E\u6CD5:" + JSON.stringify(response));
+          throw new MappingError("\u5151\u6362\u6BD4\u4F8B\u5F62\u6001\u975E\u6CD5:" + JSON.stringify(response2));
         }
         var a = coins;
         var b = diamonds;
         while (b !== 0n) {
-          var _ref23 = [b, a % b];
-          a = _ref23[0];
-          b = _ref23[1];
+          var _ref24 = [b, a % b];
+          a = _ref24[0];
+          b = _ref24[1];
         }
         var gcd = a === 0n ? diamonds : a;
         return {
@@ -34304,24 +34600,24 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         }
         return BigInt(value);
       }
-      function exchangeMaxWholeDiamonds(response, coinAvailable) {
-        var unit2 = exchangeWholeDiamondUnit(response);
+      function exchangeMaxWholeDiamonds(response2, coinAvailable) {
+        var unit2 = exchangeWholeDiamondUnit(response2);
         var balance = decimalToBigInt(coinAvailable, "\u91D1\u5E01\u4F59\u989D");
-        if (!response.available) return null;
-        var daily = decimalToBigInt(response.dailyDiamondRemaining, "dailyDiamondRemaining");
-        var monthly = decimalToBigInt(response.monthlyDiamondRemaining, "monthlyDiamondRemaining");
+        if (!response2.available) return null;
+        var daily = decimalToBigInt(response2.dailyDiamondRemaining, "dailyDiamondRemaining");
+        var monthly = decimalToBigInt(response2.monthlyDiamondRemaining, "monthlyDiamondRemaining");
         var quotaGroups = (daily < monthly ? daily : monthly) / unit2.diamonds;
         var balanceGroups = balance / unit2.coins;
         var affordable = balanceGroups < quotaGroups ? balanceGroups : quotaGroups;
         if (affordable < 1n) {
           return null;
         }
-        return response.singleExchangeOnly ? "1" : (affordable * unit2.diamonds).toString();
+        return response2.singleExchangeOnly ? "1" : (affordable * unit2.diamonds).toString();
       }
-      function exchangeCoinAmountForDiamonds(response, diamonds) {
-        var unit2 = exchangeWholeDiamondUnit(response);
+      function exchangeCoinAmountForDiamonds(response2, diamonds) {
+        var unit2 = exchangeWholeDiamondUnit(response2);
         var wanted = decimalToBigInt(diamonds, "\u5151\u6362\u94BB\u77F3\u6570");
-        if (wanted <= 0n || response.singleExchangeOnly && wanted !== 1n || wanted % unit2.diamonds !== 0n) {
+        if (wanted <= 0n || response2.singleExchangeOnly && wanted !== 1n || wanted % unit2.diamonds !== 0n) {
           return null;
         }
         return (wanted / unit2.diamonds * unit2.coins).toString();
@@ -34535,8 +34831,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         var tier;
         var binding;
         var durations = /* @__PURE__ */new Set();
-        for (var _iterator124 = _createForOfIteratorHelperLoose(skus), _step124; !(_step124 = _iterator124()).done;) {
-          var sku = _step124.value;
+        for (var _iterator123 = _createForOfIteratorHelperLoose(skus), _step123; !(_step123 = _iterator123()).done;) {
+          var sku = _step123.value;
           var spec = sku.specification;
           if (!spec) continue;
           var raw = spec.hostingAreaTier;
@@ -34577,28 +34873,28 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         available: "\u53EF\u9886\u53D6",
         claimed: "\u5DF2\u9886\u53D6"
       };
-      function checkinView(response) {
+      function checkinView(response2) {
         return _extends({
-          businessDate: response.businessDate,
-          claimStatus: statusView(response.claimStatus, REWARD_CLAIM_STATUS_LABELS, "\u9886\u53D6\u72B6\u6001"),
-          eligible: response.claimStatus === "available",
-          streakDays: response.streakDays,
-          todayReward: response.todayReward
-        }, response.weekRewards ? {
-          weekRewards: response.weekRewards
+          businessDate: response2.businessDate,
+          claimStatus: statusView(response2.claimStatus, REWARD_CLAIM_STATUS_LABELS, "\u9886\u53D6\u72B6\u6001"),
+          eligible: response2.claimStatus === "available",
+          streakDays: response2.streakDays,
+          todayReward: response2.todayReward
+        }, response2.weekRewards ? {
+          weekRewards: response2.weekRewards
         } : {}, {
-          expiresAt: response.expiresAt,
-          expiresAtDisplay: beijingStamp(response.expiresAt).stamp,
-          nextResetAtDisplay: beijingStamp(response.nextResetAt).stamp
+          expiresAt: response2.expiresAt,
+          expiresAtDisplay: beijingStamp(response2.expiresAt).stamp,
+          nextResetAtDisplay: beijingStamp(response2.nextResetAt).stamp
         });
       }
-      function starterGiftView(response) {
+      function starterGiftView(response2) {
         return {
-          entitlementId: response.entitlementId,
-          claimStatus: statusView(response.claimStatus, REWARD_CLAIM_STATUS_LABELS, "\u9886\u53D6\u72B6\u6001"),
-          eligible: response.claimStatus === "available",
-          rewardCoins: response.reward.coins,
-          rewardItems: response.reward.items
+          entitlementId: response2.entitlementId,
+          claimStatus: statusView(response2.claimStatus, REWARD_CLAIM_STATUS_LABELS, "\u9886\u53D6\u72B6\u6001"),
+          eligible: response2.claimStatus === "available",
+          rewardCoins: response2.reward.coins,
+          rewardItems: response2.reward.items
         };
       }
       function decorationStockViews(catalog, inventory) {
@@ -34671,20 +34967,20 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           reason: enabled ? "" : "\u5E7F\u544A\u5956\u52B1\u6682\u672A\u5F00\u653E"
         };
       }
-      function progressionView(response) {
-        if (response.state === "not_configured") {
+      function progressionView(response2) {
+        if (response2.state === "not_configured") {
           return {
             state: "not_configured"
           };
         }
-        var total = requireNonNegativeDecimal(response.totalExperience, "totalExperience");
-        requireNonNegativeDecimal(response.totalHarvestCount, "totalHarvestCount");
-        var current = requireNonNegativeDecimal(response.currentLevelThreshold, "currentLevelThreshold");
+        var total = requireNonNegativeDecimal(response2.totalExperience, "totalExperience");
+        requireNonNegativeDecimal(response2.totalHarvestCount, "totalHarvestCount");
+        var current = requireNonNegativeDecimal(response2.currentLevelThreshold, "currentLevelThreshold");
         var earned = total - current;
         if (earned < 0n) {
-          throw new MappingError("totalExperience \u4E0D\u5F97\u4F4E\u4E8E\u5F53\u524D\u7B49\u7EA7\u9608\u503C,\u6536\u5230:" + response.totalExperience + "/" + response.currentLevelThreshold);
+          throw new MappingError("totalExperience \u4E0D\u5F97\u4F4E\u4E8E\u5F53\u524D\u7B49\u7EA7\u9608\u503C,\u6536\u5230:" + response2.totalExperience + "/" + response2.currentLevelThreshold);
         }
-        var nextRaw = response.nextLevelThreshold;
+        var nextRaw = response2.nextLevelThreshold;
         var isMaxLevel = nextRaw === null;
         var levelSpan = null;
         var progressRatio = 1;
@@ -34692,27 +34988,27 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           var next = requireNonNegativeDecimal(nextRaw, "nextLevelThreshold");
           var span2 = next - current;
           if (span2 <= 0n) {
-            throw new MappingError("nextLevelThreshold \u5FC5\u987B\u5927\u4E8E currentLevelThreshold,\u6536\u5230:" + response.currentLevelThreshold + "/" + response.nextLevelThreshold);
+            throw new MappingError("nextLevelThreshold \u5FC5\u987B\u5927\u4E8E currentLevelThreshold,\u6536\u5230:" + response2.currentLevelThreshold + "/" + response2.nextLevelThreshold);
           }
           levelSpan = span2.toString();
           var tenThousandths = earned * 10000n / span2;
           progressRatio = tenThousandths >= 10000n ? 1 : Number(tenThousandths) / 1e4;
         }
         return {
-          state: response.state,
-          ruleVersion: response.ruleVersion,
-          level: response.level,
+          state: response2.state,
+          ruleVersion: response2.ruleVersion,
+          level: response2.level,
           isMaxLevel: isMaxLevel,
-          totalExperience: response.totalExperience,
-          totalHarvestCount: response.totalHarvestCount,
-          currentLevelThreshold: response.currentLevelThreshold,
-          nextLevelThreshold: response.nextLevelThreshold,
-          experienceToNextLevel: response.experienceToNextLevel,
+          totalExperience: response2.totalExperience,
+          totalHarvestCount: response2.totalHarvestCount,
+          currentLevelThreshold: response2.currentLevelThreshold,
+          nextLevelThreshold: response2.nextLevelThreshold,
+          experienceToNextLevel: response2.experienceToNextLevel,
           earnedInLevel: earned.toString(),
           levelSpan: levelSpan,
           progressRatio: progressRatio,
-          levelThresholds: response.levelThresholds,
-          unlocks: response.unlocks.map(progressionUnlockView)
+          levelThresholds: response2.levelThresholds,
+          unlocks: response2.unlocks.map(progressionUnlockView)
         };
       }
       function findProgressionUnlock(view3, kind, code5) {
@@ -34747,7 +35043,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         daily_harvest: "\u6BCF\u65E5\u6536\u83B7"
       };
       function growthTaskCardView(entry2, ready) {
-        var _entry2$taskInstanceI, _ref24, _entry2$journey$title, _entry2$journey;
+        var _entry2$taskInstanceI, _ref25, _entry2$journey$title, _entry2$journey;
         var progress = requireNonNegativeDecimal(entry2.progress, "progress");
         var goal = requireNonNegativeDecimal(entry2.goal, "goal");
         var progressRatio = 0;
@@ -34772,7 +35068,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         return _extends({
           taskInstanceId: (_entry2$taskInstanceI = entry2.taskInstanceId) != null ? _entry2$taskInstanceI : null,
           taskCode: entry2.taskCode,
-          title: (_ref24 = (_entry2$journey$title = (_entry2$journey = entry2.journey) == null ? void 0 : _entry2$journey.title) != null ? _entry2$journey$title : journey == null ? void 0 : journey.title) != null ? _ref24 : Object.prototype.hasOwnProperty.call(GROWTH_TASK_NAMES, entry2.taskCode) ? GROWTH_TASK_NAMES[entry2.taskCode] : "\u6210\u957F\u4EFB\u52A1"
+          title: (_ref25 = (_entry2$journey$title = (_entry2$journey = entry2.journey) == null ? void 0 : _entry2$journey.title) != null ? _entry2$journey$title : journey == null ? void 0 : journey.title) != null ? _ref25 : Object.prototype.hasOwnProperty.call(GROWTH_TASK_NAMES, entry2.taskCode) ? GROWTH_TASK_NAMES[entry2.taskCode] : "\u6210\u957F\u4EFB\u52A1"
         }, entry2.journey ? {
           journey: {
             chapter: entry2.journey.chapter,
@@ -34805,40 +35101,40 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           disabledReason: disabledReason
         });
       }
-      function growthTaskCardsView(response) {
-        var ready = response.state === "ready";
+      function growthTaskCardsView(response2) {
+        var ready = response2.state === "ready";
         return {
-          state: response.state,
-          stateLabel: PROGRESSION_STATE_LABELS[response.state],
-          serverTime: response.serverTime,
-          cards: response.tasks.map(function (entry2) {
+          state: response2.state,
+          stateLabel: PROGRESSION_STATE_LABELS[response2.state],
+          serverTime: response2.serverTime,
+          cards: response2.tasks.map(function (entry2) {
             return growthTaskCardView(entry2, ready);
           })
         };
       }
-      function growthTaskClaimView(response) {
+      function growthTaskClaimView(response2) {
         return _extends({}, growthTaskCardView(_extends({
-          taskInstanceId: response.taskInstanceId,
-          taskCode: response.taskCode,
-          cycle: response.cycle,
-          state: response.state,
-          progress: response.progress,
-          goal: response.goal,
-          experienceReward: response.experienceReward
-        }, response.fertilizerReward ? {
-          fertilizerReward: response.fertilizerReward
+          taskInstanceId: response2.taskInstanceId,
+          taskCode: response2.taskCode,
+          cycle: response2.cycle,
+          state: response2.state,
+          progress: response2.progress,
+          goal: response2.goal,
+          experienceReward: response2.experienceReward
+        }, response2.fertilizerReward ? {
+          fertilizerReward: response2.fertilizerReward
         } : {}, {
-          businessDate: response.businessDate
+          businessDate: response2.businessDate
         }), true), {
           // 展开形态经卡片视图退化为 string | null;领奖响应的实例 ID 恒为真实
           // UUID,显式覆盖收窄为 string(与返回类型标注一致)。
-          taskInstanceId: response.taskInstanceId,
-          totalExperience: response.totalExperience
-        }, response.coinReward === void 0 ? {} : {
-          coinReward: response.coinReward
+          taskInstanceId: response2.taskInstanceId,
+          totalExperience: response2.totalExperience
+        }, response2.coinReward === void 0 ? {} : {
+          coinReward: response2.coinReward
         }, {
-          level: response.level,
-          serverTime: response.serverTime
+          level: response2.level,
+          serverTime: response2.serverTime
         });
       }
       var PAYMENT_LAUNCH_ALLOWED_CHANNELS = ["fake"];
@@ -34865,12 +35161,12 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           return rechargePlanView(plan);
         });
       }
-      function paymentLaunchView(response) {
+      function paymentLaunchView(response2) {
         return {
-          paymentId: response.paymentId,
-          clientPaymentParams: response.clientPaymentParams,
-          expiresAt: response.expiresAt,
-          expiresAtDisplay: beijingStamp(response.expiresAt).stamp
+          paymentId: response2.paymentId,
+          clientPaymentParams: response2.clientPaymentParams,
+          expiresAt: response2.expiresAt,
+          expiresAtDisplay: beijingStamp(response2.expiresAt).stamp
         };
       }
       function paymentStatusFactView(payment) {
@@ -34951,7 +35247,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         shouldRefreshAssets: false
       };
       function paymentRecoveryView(intent, facts) {
-        var _facts$order$order$st, _facts$order, _ref25, _stepFromOrder;
+        var _facts$order$order$st, _facts$order, _ref26, _stepFromOrder;
         if (intent === null) {
           return NO_INTENT_RECOVERY_VIEW;
         }
@@ -34971,7 +35267,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
           if (facts.payment.status === "closed") return "closed";
           return "confirming";
         };
-        var step = (_ref25 = (_stepFromOrder = stepFromOrder()) != null ? _stepFromOrder : stepFromPayment()) != null ? _ref25 : intent.paymentId === null ? "await_launch" : "confirming";
+        var step = (_ref26 = (_stepFromOrder = stepFromOrder()) != null ? _stepFromOrder : stepFromPayment()) != null ? _ref26 : intent.paymentId === null ? "await_launch" : "confirming";
         var hints = {
           no_intent: "",
           await_launch: "\u4E0A\u6B21\u652F\u4ED8\u5C1A\u672A\u5B8C\u6210\u53D1\u8D77\uFF0C\u8BF7\u6309\u539F\u64CD\u4F5C\u7EE7\u7EED\uFF1B\u4E0D\u8981\u91CD\u590D\u4E0B\u5355",
@@ -35008,7 +35304,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         function FarmApi(base, role, transport, relogin, now) {
           if (relogin === void 0) {
             relogin = /*#__PURE__*/function () {
-              var _ref26 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee15() {
+              var _ref27 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee15() {
                 return _regeneratorRuntime().wrap(function _callee15$(_context15) {
                   while (1) switch (_context15.prev = _context15.next) {
                     case 0:
@@ -35020,7 +35316,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
                 }, _callee15);
               }));
               return function relogin() {
-                return _ref26.apply(this, arguments);
+                return _ref27.apply(this, arguments);
               };
             }();
           }
@@ -35827,24 +36123,44 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
         } // 拍照形通知读/已读方法已随 #1681 批次②删除（server 路由已于批次①下线，
         // mp 消息页生产走 notificationBox/readNotificationBox）。
         ;
-        _proto3.notificationBox = function notificationBox(cursor, withPreview) {
-          var _ref27;
+        _proto3.notificationBox = function notificationBox(cursor, withPreview, groupWorkorders) {
           if (withPreview === void 0) {
             withPreview = false;
           }
-          return this.call("v1/player/notification-box?limit=40" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), validatePlayerNotificationPage, "GET", void 0, void 0, false, true, "", void 0, withPreview ? (_ref27 = {}, _ref27[PLAYER_NOTIFICATION_PREVIEW_HEADER] = "1", _ref27) : void 0);
+          if (groupWorkorders === void 0) {
+            groupWorkorders = false;
+          }
+          var query3 = "v1/player/notification-box?limit=40" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+          return this.call(query3, validatePlayerNotificationPage, "GET", void 0, void 0, false, true, "", void 0, this.notificationHeaders(withPreview, groupWorkorders));
         };
-        _proto3.notificationUnreadCount = function notificationUnreadCount() {
-          return this.call("v1/player/notification-box/unread-count", validatePlayerNotificationUnreadCount);
+        _proto3.notificationUnreadCount = function notificationUnreadCount(groupWorkorders) {
+          if (groupWorkorders === void 0) {
+            groupWorkorders = false;
+          }
+          return this.call("v1/player/notification-box/unread-count", validatePlayerNotificationUnreadCount, "GET", void 0, void 0, false, true, "", void 0, this.notificationHeaders(false, groupWorkorders));
         };
         _proto3.workorderNotifications = function workorderNotifications(farmId, cursor) {
           return this.call("v1/player/notification-box/workorders/" + encodeURIComponent(farmId) + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""), validatePlayerWorkorderNotificationPage);
         };
-        _proto3.notificationDetail = function notificationDetail(id5) {
-          return this.call("v1/player/notification-box/" + encodeURIComponent(id5), validatePlayerNotificationDetail);
+        _proto3.notificationDetail = function notificationDetail(id5, withPresentation, groupWorkorders) {
+          if (withPresentation === void 0) {
+            withPresentation = false;
+          }
+          if (groupWorkorders === void 0) {
+            groupWorkorders = false;
+          }
+          return this.call("v1/player/notification-box/" + encodeURIComponent(id5), validatePlayerNotificationDetail, "GET", void 0, void 0, false, true, "", void 0, this.notificationHeaders(withPresentation, groupWorkorders));
         };
-        _proto3.readNotificationBox = function readNotificationBox(id5) {
-          return this.call("v1/player/notification-box/" + encodeURIComponent(id5) + "/read", validatePlayerNotificationReadReceipt, "POST");
+        _proto3.readNotificationBox = function readNotificationBox(id5, notificationIds) {
+          return this.call("v1/player/notification-box/" + encodeURIComponent(id5) + "/read", validatePlayerNotificationReadReceipt, "POST", notificationIds ? {
+            notificationIds: notificationIds
+          } : void 0, void 0, false, true, "", void 0, this.notificationHeaders(false, notificationIds !== void 0));
+        };
+        _proto3.notificationHeaders = function notificationHeaders(withPreview, groupWorkorders) {
+          var headers = {};
+          if (withPreview) headers[PLAYER_NOTIFICATION_PREVIEW_HEADER] = "1";
+          if (groupWorkorders) headers[PLAYER_NOTIFICATION_GROUP_HEADER] = "1";
+          return withPreview || groupWorkorders ? headers : void 0;
         };
         _proto3.recordSubscription = function recordSubscription(scene, templateId, appId, accepted, clientResult) {
           return this.call("v1/notifications/subscriptions", validateNotifySubscriptionRecordResponse, "POST", {
@@ -36423,8 +36739,8 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
               message: "\u6258\u7BA1\u6743\u76CA\u5217\u8868\u54CD\u5E94\u5FC5\u987B\u662F\u6570\u7EC4"
             };
             var rows = [];
-            for (var _iterator125 = _createForOfIteratorHelperLoose(value), _step125; !(_step125 = _iterator125()).done;) {
-              var row = _step125.value;
+            for (var _iterator124 = _createForOfIteratorHelperLoose(value), _step124; !(_step124 = _iterator124()).done;) {
+              var row = _step124.value;
               var checked = validatePlayerHostingEntitlement(row);
               if (!checked.ok) return checked;
               rows.push(checked.value);
@@ -37186,6 +37502,7 @@ System.register("chunks:///_virtual/FarmApi.ts", ['./rollupPluginModLoBabelHelpe
       var gameReplayWire_ADOPTION_FARM_SESSION_REPLAY_ASSET_VERSION = exports('ADOPTION_FARM_SESSION_REPLAY_ASSET_VERSION', "adoption-farm-v1");
       var gameReplayWire_PLAYER_REPLAY_POLICY_PATH = exports('PLAYER_REPLAY_POLICY_PATH', "/v1/player/session-replay/policy");
       var gameReplayWire_PLAYER_REPLAYS_PATH = exports('PLAYER_REPLAYS_PATH', "/v1/player/session-replays");
+      var gameReplayWire_PLAYER_REPLAY_JOURNEY_EVENTS_PATH = exports('PLAYER_REPLAY_JOURNEY_EVENTS_PATH', "/v1/player/session-replays/journey-events");
       var gameReplayWire_SESSION_REPLAY_VERSION = exports('SESSION_REPLAY_VERSION', 1);
       var gameReplayWire_SESSION_REPLAY_MAX_BYTES = exports('SESSION_REPLAY_MAX_BYTES', 262144);
       var gameReplayWire_SESSION_REPLAY_MAX_EVENTS = exports('SESSION_REPLAY_MAX_EVENTS', 500);
@@ -44445,7 +44762,7 @@ System.register("chunks:///_virtual/FarmMotionShared.ts", ['./rollupPluginModLoB
 });
 
 System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './FarmApi.ts', './TelemetryReporter.ts', './TelemetryBoot.ts', './CoinFarmReplayDelivery.ts', './GuideTelemetry.ts', './NetworkTiming.ts'], function (exports) {
-  var _asyncToGenerator, _regeneratorRuntime, _extends, _createForOfIteratorHelperLoose, cclegacy, sys, FarmApi, ADOPTION_FLOW_QUERY_KEY, validateTelemetryEvent, buildClientErrorReport, CLIENT_ERROR_PATH, ADOPTION_CHECKOUT_QUANTITY_MAX, validateAdoptionFlowCreateResponse, gameReplayWire_PLAYER_REPLAYS_PATH, gameReplayWire_PLAYER_REPLAY_POLICY_PATH, telemetryErrorCategory, createTelemetryBoot, queryWechatPrivacy, CoinFarmReplayDelivery, readReplayPackageMetadata, GuideTelemetry, networkClock, recordNetworkTiming, httpTimingFields;
+  var _asyncToGenerator, _regeneratorRuntime, _extends, _createForOfIteratorHelperLoose, cclegacy, sys, FarmApi, ADOPTION_FLOW_QUERY_KEY, validateTelemetryEvent, ADOPTION_CHECKOUT_QUANTITY_MAX, buildClientErrorReport, CLIENT_ERROR_PATH, validateAdoptionFlowCreateResponse, gameReplayWire_PLAYER_REPLAY_POLICY_PATH, gameReplayWire_PLAYER_REPLAY_JOURNEY_EVENTS_PATH, gameReplayWire_PLAYER_REPLAYS_PATH, telemetryErrorCategory, createTelemetryBoot, queryWechatPrivacy, CoinFarmReplayDelivery, readReplayPackageMetadata, GuideTelemetry, networkClock, recordNetworkTiming, httpTimingFields;
   return {
     setters: [function (module) {
       _asyncToGenerator = module.asyncToGenerator;
@@ -44459,12 +44776,13 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
       FarmApi = module.FarmApi;
       ADOPTION_FLOW_QUERY_KEY = module.ADOPTION_FLOW_QUERY_KEY;
       validateTelemetryEvent = module.validateTelemetryEvent;
+      ADOPTION_CHECKOUT_QUANTITY_MAX = module.ADOPTION_CHECKOUT_QUANTITY_MAX;
       buildClientErrorReport = module.buildClientErrorReport;
       CLIENT_ERROR_PATH = module.CLIENT_ERROR_PATH;
-      ADOPTION_CHECKOUT_QUANTITY_MAX = module.ADOPTION_CHECKOUT_QUANTITY_MAX;
       validateAdoptionFlowCreateResponse = module.validateAdoptionFlowCreateResponse;
-      gameReplayWire_PLAYER_REPLAYS_PATH = module.PLAYER_REPLAYS_PATH;
       gameReplayWire_PLAYER_REPLAY_POLICY_PATH = module.PLAYER_REPLAY_POLICY_PATH;
+      gameReplayWire_PLAYER_REPLAY_JOURNEY_EVENTS_PATH = module.PLAYER_REPLAY_JOURNEY_EVENTS_PATH;
+      gameReplayWire_PLAYER_REPLAYS_PATH = module.PLAYER_REPLAYS_PATH;
     }, function (module) {
       telemetryErrorCategory = module.telemetryErrorCategory;
     }, function (module) {
@@ -44503,6 +44821,10 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
         onTelemetryForeground: onTelemetryForeground,
         openMiniProgram: openMiniProgram,
         operationKey: operationKey,
+        readFarmRoundtripReturn: readFarmRoundtripReturn,
+        readSeedReturnFarm: readSeedReturnFarm,
+        recordRoundtrip: recordRoundtrip,
+        reportCoinFarmStartupFailure: reportCoinFarmStartupFailure,
         reportRealFarmStartupError: reportRealFarmStartupError,
         saveCarePending: saveCarePending,
         startInRealFarm: startInRealFarm,
@@ -45010,7 +45332,7 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
       /** 捕获主体在等待 openGame 前后均需一致；失败不能把认证批次改为匿名上报。 */
       function _openMiniProgram() {
         _openMiniProgram = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee11(target, orderId, fullScreen, extraData) {
-          var service, serviceStep, status, wx, page, _i, _arr, key, value, path, quantity, contextKeys, _i2, _contextKeys, _key, _value, jumpData, jump, prepared, adoption, attemptId, actor, generation, started, consentVersion, current, cancelled;
+          var service, serviceStep, status, wx, page, _i, _arr, key, value, path, quantity, contextKeys, _i2, _contextKeys, _key, _value, jumpData, roundtripActor, roundtripGeneration, roundtripConsent, seedId, currentRoundtrip, jump, prepared, adoption, attemptId, actor, generation, started, consentVersion, roundtripId, current, journey, _replayJourneyNetwork, _replayJourneyNetwork2, cancelled;
           return _regeneratorRuntime().wrap(function _callee11$(_context11) {
             while (1) switch (_context11.prev = _context11.next) {
               case 0:
@@ -45138,12 +45460,37 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
                   orderId: orderId
                 }, extraData != null ? extraData : {});
                 delete jumpData.journeyTarget;
+                delete jumpData.replayJourneyId;
+                delete jumpData.roundtripId;
                 if (service) jumpData.journeyTarget = page;
                 // 分析引用只接受本次服务端签发结果，不透传调用者的自造/旧引用。
                 delete jumpData[ADOPTION_FLOW_QUERY_KEY];
+                roundtripActor = farmApi.actorId, roundtripGeneration = farmApi.generation, roundtripConsent = telemetryBoot.consentVersion();
+                if (!(page === 'seed' && telemetryIdentityCurrent())) {
+                  _context11.next = 66;
+                  break;
+                }
+                _context11.next = 63;
+                return newOpaqueUuid(wx, 200);
+              case 63:
+                _context11.t0 = _context11.sent;
+                _context11.next = 67;
+                break;
+              case 66:
+                _context11.t0 = null;
+              case 67:
+                seedId = _context11.t0;
+                currentRoundtrip = function currentRoundtrip() {
+                  return telemetryIdentityCurrent() && farmApi.actorId === roundtripActor && farmApi.generation === roundtripGeneration && telemetryBoot.consentVersion() === roundtripConsent;
+                };
                 jump = wx.navigateToMiniProgram;
                 prepared = preparedAdoptionJump;
                 adoption = page === 'adopt-farm' || page === 'adopt' || page === 'adoption-trial', attemptId = adoption && telemetryIdentityCurrent() ? prepared && adoptionJumpCurrent(prepared) && prepared.reference && prepared.expiresAt > Date.now() ? prepared.attemptId : telemetry.newId('jump') : null, actor = farmApi.actorId, generation = farmApi.generation, started = attemptId ? Date.now() : 0, consentVersion = telemetryBoot.consentVersion();
+                roundtripId = adoption && attemptId && (prepared == null ? void 0 : prepared.attemptId) === attemptId ? prepared.reference : seedId;
+                if (roundtripId && currentRoundtrip()) {
+                  jumpData.roundtripId = roundtripId;
+                  recordRoundtrip(adoption ? 'adoption' : 'seed', roundtripId, 'depart');
+                }
                 if (adoption) {
                   if (attemptId && (prepared == null ? void 0 : prepared.attemptId) === attemptId && prepared.reference) path += (path.includes('?') ? '&' : '?') + ADOPTION_FLOW_QUERY_KEY + '=' + encodeURIComponent(prepared.reference);
                   preparedAdoptionJump = null; // 一次跳转消费一次；迟到签发不能污染下一次点击。
@@ -45161,8 +45508,12 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
                   immediate: true
                 });
                 serviceStep == null || serviceStep('jump');
-                _context11.prev = 64;
-                _context11.next = 67;
+                try {
+                  journey = (_replayJourneyNetwork = replayJourneyNetwork) == null ? void 0 : _replayJourneyNetwork.begin(page, extraData);
+                } catch (_unused7) {/* 采集不可用时仍执行本次导航。 */}
+                if (journey) jumpData.replayJourneyId = journey;
+                _context11.prev = 80;
+                _context11.next = 83;
                 return new Promise(function (resolve, reject) {
                   var _runtime$miniprogramJ2;
                   return jump.call(wx, {
@@ -45186,7 +45537,7 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
                     }
                   });
                 });
-              case 67:
+              case 83:
                 serviceStep == null || serviceStep('callback');
                 if (attemptId && current()) {
                   telemetry.record({
@@ -45206,30 +45557,31 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
                     started: started
                   };
                 }
-                _context11.next = 77;
+                _context11.next = 94;
                 break;
-              case 71:
-                _context11.prev = 71;
-                _context11.t0 = _context11["catch"](64);
-                cancelled = _context11.t0.code === 'USER_CANCELLED';
+              case 87:
+                _context11.prev = 87;
+                _context11.t1 = _context11["catch"](80);
+                if (journey) (_replayJourneyNetwork2 = replayJourneyNetwork) == null || _replayJourneyNetwork2.fail(journey);
+                cancelled = _context11.t1.code === 'USER_CANCELLED';
                 serviceStep == null || serviceStep(cancelled ? 'cancel' : 'failure');
                 if (attemptId && current()) telemetry.record({
                   type: 'adoption_event',
                   phase: 'jump_callback',
                   attemptId: attemptId,
                   outcome: 'failure',
-                  errorCategory: cancelled ? 'cancelled' : telemetryErrorCategory(_context11.t0.code, _context11.t0),
+                  errorCategory: cancelled ? 'cancelled' : telemetryErrorCategory(_context11.t1.code, _context11.t1),
                   practice: false,
                   durationMs: Date.now() - started
                 }, {
                   immediate: true
                 });
-                throw _context11.t0;
-              case 77:
+                throw _context11.t1;
+              case 94:
               case "end":
                 return _context11.stop();
             }
-          }, _callee11, null, [[64, 71]]);
+          }, _callee11, null, [[80, 87]]);
         }));
         return _openMiniProgram.apply(this, arguments);
       }
@@ -45316,8 +45668,43 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
           emit(outcome, durationMs, extra);
         };
       }
+      var replayLaunchConsumed = false;
+      var replayJourneyNetwork;
+      function replayEntry(page, data) {
+        if (page === 'photo') return data != null && data.plantingId ? 'photo-pricing' : 'photo-service';
+        if (page === 'checkout') {
+          var _data$checkout;
+          switch (data == null || (_data$checkout = data.checkout) == null ? void 0 : _data$checkout.kind) {
+            case 'care':
+              return 'checkout-care';
+            case 'adoption':
+              return 'checkout-adoption';
+            case 'hosting':
+              return 'checkout-hosting';
+            case 'order':
+              return 'checkout-order';
+          }
+        }
+        if (page === 'purchase-recovery') {
+          var _data$legacyPurchase;
+          switch (data == null || (_data$legacyPurchase = data.legacyPurchase) == null ? void 0 : _data$legacyPurchase.kind) {
+            case 'care':
+              return 'recovery-care';
+            case 'adoption':
+            case 'adoption-domain':
+              return 'recovery-land';
+            case 'hosting':
+              return 'recovery-hosting';
+            case 'seed':
+              return 'recovery-seed';
+          }
+        }
+      }
       var replayIdentityListeners = new Set();
-      function newReplayId(wx) {
+      function newOpaqueUuid(wx, timeout) {
+        if (timeout === void 0) {
+          timeout = 4000;
+        }
         var uuid = function uuid(bytes) {
           if (bytes.length !== 16) return null;
           bytes[6] = bytes[6] & 15 | 64;
@@ -45334,7 +45721,7 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
         return new Promise(function (resolve) {
           var timer = setTimeout(function () {
             return resolve(null);
-          }, 4000);
+          }, timeout);
           var done = function done(result) {
             clearTimeout(timer);
             resolve(result);
@@ -45378,7 +45765,16 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
           changed: changed,
           now: Date.now,
           newId: function newId() {
-            return newReplayId(wx);
+            return newOpaqueUuid(wx);
+          },
+          coldReturn: function coldReturn(allowed) {
+            var _wx$getLaunchOptionsS, _ref$extraData;
+            if (replayLaunchConsumed) return;
+            replayLaunchConsumed = true;
+            if (!allowed) return;
+            var ref = wx.getLaunchOptionsSync == null || (_wx$getLaunchOptionsS = wx.getLaunchOptionsSync()) == null ? void 0 : _wx$getLaunchOptionsS.referrerInfo,
+              id = ref == null || (_ref$extraData = ref.extraData) == null ? void 0 : _ref$extraData.replayJourneyId;
+            return MINI_PROGRAM_APP_ID && (ref == null ? void 0 : ref.appId) === MINI_PROGRAM_APP_ID && typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id) ? id : undefined;
           },
           privacy: function privacy() {
             return new Promise(function (resolve) {
@@ -45414,7 +45810,7 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
                     }
                     throw Error('回放会话已变化');
                   case 8:
-                    operation = method === 'POST' ? gameReplayWire_PLAYER_REPLAYS_PATH : gameReplayWire_PLAYER_REPLAY_POLICY_PATH;
+                    operation = method !== 'POST' ? gameReplayWire_PLAYER_REPLAY_POLICY_PATH : body && 'eventId' in body ? gameReplayWire_PLAYER_REPLAY_JOURNEY_EVENTS_PATH : gameReplayWire_PLAYER_REPLAYS_PATH;
                     _context5.next = 11;
                     return wechatTransport({
                       trace: {
@@ -45458,14 +45854,29 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
           }, 60000);
         };
         var hide = function hide() {
+          replayLaunchConsumed = true;
           stopTimer();
           checkpoint == null || checkpoint();
           delivery.background();
         };
-        var show = function show() {
+        var show = function show(options) {
+          var _referrer$extraData;
+          var referrer = options == null ? void 0 : options.referrerInfo;
+          delivery.returnedFromMiniProgram(!!MINI_PROGRAM_APP_ID && (referrer == null ? void 0 : referrer.appId) === MINI_PROGRAM_APP_ID, referrer == null || (_referrer$extraData = referrer.extraData) == null ? void 0 : _referrer$extraData.replayJourneyId, (options == null ? void 0 : options.scene) === 1038);
           delivery.foregrounded();
           watch();
         };
+        var journeyNetwork = {
+          begin: function begin(page, data) {
+            return delivery.beginJourney(page, function () {
+              return checkpoint == null ? void 0 : checkpoint(true);
+            }, replayEntry(page, data));
+          },
+          fail: function fail(id) {
+            return delivery.failJourney(id);
+          }
+        };
+        replayJourneyNetwork = journeyNetwork;
         var identity = function identity() {
           return delivery.scopeChanged();
         };
@@ -45480,6 +45891,7 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
           },
           identity: identity,
           dispose: function dispose() {
+            if (replayJourneyNetwork === journeyNetwork) replayJourneyNetwork = undefined;
             stopTimer();
             replayIdentityListeners["delete"](identity);
             wx.offHide == null || wx.offHide(hide);
@@ -45488,37 +45900,68 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
           }
         };
       }
-      var lastStartupErrorAt = -Infinity;
-      function reportRealFarmStartupError(error, farmId) {
+      var lastRealStartupErrorAt = -Infinity;
+      var lastCoinStartupErrorAt = -Infinity;
+      function sendStartupError(context, error, lastSentAt) {
         try {
-          var _wx$getAccountInfoSyn, _wx$getEnterOptionsSy, _wx$getEnterOptionsSy2, _wx$getLaunchOptionsS, _runtime$telemetry2;
-          var wx = host();
-          if (!telemetry.canCollect() || !(wx != null && wx.request) || Date.now() - lastStartupErrorAt < 5000) return;
+          var _wx$getAccountInfoSyn, _wx$getEnterOptionsSy, _wx$getEnterOptionsSy2, _wx$getLaunchOptionsS2, _runtime$telemetry2;
+          var wx = host(),
+            now = Date.now();
+          if (!telemetry.canCollect() || !(wx != null && wx.request) || now - lastSentAt < 5000) return lastSentAt;
           var account = wx.getAccountInfoSync == null || (_wx$getAccountInfoSyn = wx.getAccountInfoSync()) == null ? void 0 : _wx$getAccountInfoSyn.miniProgram;
           var channel = account == null ? void 0 : account.envVersion;
-          var scene = (_wx$getEnterOptionsSy = wx.getEnterOptionsSync == null || (_wx$getEnterOptionsSy2 = wx.getEnterOptionsSync()) == null ? void 0 : _wx$getEnterOptionsSy2.scene) != null ? _wx$getEnterOptionsSy : wx.getLaunchOptionsSync == null || (_wx$getLaunchOptionsS = wx.getLaunchOptionsSync()) == null ? void 0 : _wx$getLaunchOptionsS.scene;
-          var data = buildClientErrorReport({
-            app: 'minigame',
-            stage: 'real-farm-startup',
-            route: 'CoinFarmScene',
+          var scene = (_wx$getEnterOptionsSy = wx.getEnterOptionsSync == null || (_wx$getEnterOptionsSy2 = wx.getEnterOptionsSync()) == null ? void 0 : _wx$getEnterOptionsSy2.scene) != null ? _wx$getEnterOptionsSy : wx.getLaunchOptionsSync == null || (_wx$getLaunchOptionsS2 = wx.getLaunchOptionsSync()) == null ? void 0 : _wx$getLaunchOptionsS2.scene;
+          var _data = buildClientErrorReport(_extends({
+            app: 'minigame'
+          }, context, {
             version: (runtime == null || (_runtime$telemetry2 = runtime.telemetry) == null ? void 0 : _runtime$telemetry2.build) || (account == null ? void 0 : account.version) || 'unknown',
             channel: channel === 'develop' || channel === 'trial' || channel === 'release' ? channel : 'unknown',
-            scene: Number.isInteger(scene) ? scene : undefined,
-            params: {
-              farm: 'real',
-              hasFarmId: !!farmId
-            }
-          }, error);
-          if (!data) return;
-          lastStartupErrorAt = Date.now();
+            scene: Number.isInteger(scene) ? scene : undefined
+          }), error);
+          if (!_data) return lastSentAt;
           wx.request({
             url: API_BASE.replace(/\/$/, '') + CLIENT_ERROR_PATH,
             method: 'POST',
-            data: data,
+            data: _data,
             timeout: 5000,
             fail: function fail() {}
           });
-        } catch (_unused4) {/* 诊断发送失败不影响启动错误与重试。 */}
+          return now;
+        } catch (_unused4) {
+          return lastSentAt; /* 诊断发送失败不影响启动错误与重试。 */
+        }
+      }
+
+      function reportRealFarmStartupError(error, farmId) {
+        lastRealStartupErrorAt = sendStartupError({
+          stage: 'real-farm-startup',
+          route: 'CoinFarmScene',
+          params: {
+            farm: 'real',
+            hasFarmId: !!farmId
+          }
+        }, error, lastRealStartupErrorAt);
+      }
+      function reportCoinFarmStartupFailure(step, durationMs, error, snapshotReceived) {
+        var failure = error;
+        var status = typeof (failure == null ? void 0 : failure.status) === 'number' && Number.isInteger(failure.status) && failure.status >= 100 && failure.status <= 599 ? failure.status : undefined;
+        var errorCategory = step === 'session-changed' || step === 'scene-stale-snapshot' ? 'cancelled' : telemetryErrorCategory(failure == null ? void 0 : failure.code, error);
+        var message = JSON.stringify({
+          step: step,
+          durationMs: Math.max(0, durationMs),
+          errorCategory: errorCategory,
+          status: status,
+          snapshotReceived: snapshotReceived
+        });
+        console.warn('[farm.startup]', message);
+        // 登录前也可使用现有诊断端点。仅发送固定字段，不发送原始文案、堆栈或业务标识。
+        lastCoinStartupErrorAt = sendStartupError({
+          stage: 'runtime',
+          route: 'CoinFarmScene/startup/' + step,
+          params: {}
+        }, {
+          message: message
+        }, lastCoinStartupErrorAt);
       }
       telemetry.setBearerProvider(telemetryBearer);
       // 在真实农场可见时预取，绝不在用户点击与微信跳转之间插入异步等待。
@@ -45750,6 +46193,47 @@ System.register("chunks:///_virtual/FarmNetwork.ts", ['./rollupPluginModLoBabelH
           telemetry.pageReady(pageId);
         }
         return true;
+      }
+      var ROUNDTRIP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      function readSeedReturnFarm(options) {
+        var _launch$referrerInfo, _launch$referrerInfo2;
+        var launch = options;
+        var data = launch == null || (_launch$referrerInfo = launch.referrerInfo) == null ? void 0 : _launch$referrerInfo.extraData;
+        var farmId = data == null ? void 0 : data.returnFarmId;
+        return MINI_PROGRAM_APP_ID && (launch == null || (_launch$referrerInfo2 = launch.referrerInfo) == null ? void 0 : _launch$referrerInfo2.appId) === MINI_PROGRAM_APP_ID && (data == null ? void 0 : data.refreshFarm) === true && typeof farmId === 'string' && ROUNDTRIP_UUID.test(farmId) ? farmId : '';
+      }
+      function readFarmRoundtripReturn(options) {
+        var _data$roundtripKind, _data$roundtripId, _data$roundtripFarmId;
+        var launch = options;
+        if (!MINI_PROGRAM_APP_ID || !(launch != null && launch.referrerInfo) || launch.referrerInfo.appId !== MINI_PROGRAM_APP_ID) return null;
+        var data = launch.referrerInfo.extraData;
+        var query = launch.query;
+        var kind = (_data$roundtripKind = data == null ? void 0 : data.roundtripKind) != null ? _data$roundtripKind : query == null ? void 0 : query.roundtripKind,
+          id = (_data$roundtripId = data == null ? void 0 : data.roundtripId) != null ? _data$roundtripId : query == null ? void 0 : query.roundtripId;
+        var farmId = (_data$roundtripFarmId = data == null ? void 0 : data.roundtripFarmId) != null ? _data$roundtripFarmId : (query == null ? void 0 : query.farm) === 'real' ? query.farmId : undefined;
+        if ((query == null ? void 0 : query.farm) === 'real' && query.farmId && farmId !== query.farmId) return null;
+        if (kind !== 'adoption' && kind !== 'seed' || typeof id !== 'string' || !ROUNDTRIP_UUID.test(id) || typeof farmId !== 'string' || !ROUNDTRIP_UUID.test(farmId)) return null;
+        return _extends({
+          kind: kind,
+          id: id,
+          farmId: farmId,
+          expiresAt: Date.now() + 120000
+        }, farmApi.authenticated ? {
+          actor: farmApi.actorId,
+          generation: farmApi.generation
+        } : {});
+      }
+      function recordRoundtrip(kind, id, step) {
+        if (!telemetryIdentityCurrent()) return;
+        telemetry.record({
+          type: 'journey_step',
+          pageId: 'roundtrip-' + kind,
+          stepId: step,
+          flowId: id,
+          practice: false
+        }, {
+          immediate: true
+        });
       }
       function onTelemetryConsent(listener) {
         return telemetryBoot.onConsent(listener);
@@ -73993,7 +74477,7 @@ System.register("chunks:///_virtual/RealGrowthArt.ts", ['cc'], function (exports
 });
 
 System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './FarmNetwork.ts', './GameSocket.ts', './TelemetryReporter.ts', './FarmState.ts', './FarmApi.ts'], function (exports) {
-  var _extends, _createForOfIteratorHelperLoose, _createClass, _asyncToGenerator, _regeneratorRuntime, _objectWithoutPropertiesLoose, cclegacy, sys, API_BASE, farmApi, beginFarmInteraction, operationKey, telemetry, emitRealFarmChange, observeRoomRequest, loginFarm, ensureSessionAdmission, trackFarmAction, tu, eu, ru, su, telemetryErrorCategory, CROPS, createGame, matchSelectedSaleQuote, sameSaleQuote, gamePlotViews, findProgressionUnlock, decimalStringToSafeInteger, exchangeMaxWholeDiamonds, decorationStockViews, MAX_BATCH_SELL_ITEMS, serverClockOffsetMs, FarmApiError, isDeterministicCommandCode, walletAccountView, growthTaskCardsView, progressionView, createResourceResolver, MappingError, classifyFailure, growthTaskClaimView, checkinView, exchangeCoinAmountForDiamonds, starterGiftView, capabilityView;
+  var _extends, _createForOfIteratorHelperLoose, _createClass, _asyncToGenerator, _regeneratorRuntime, _objectWithoutPropertiesLoose, cclegacy, sys, API_BASE, farmApi, beginFarmInteraction, operationKey, telemetry, emitRealFarmChange, observeRoomRequest, loginFarm, ensureSessionAdmission, reportCoinFarmStartupFailure, trackFarmAction, tu, eu, ru, su, telemetryErrorCategory, CROPS, createGame, matchSelectedSaleQuote, sameSaleQuote, gamePlotViews, findProgressionUnlock, decimalStringToSafeInteger, exchangeMaxWholeDiamonds, decorationStockViews, MAX_BATCH_SELL_ITEMS, serverClockOffsetMs, FarmApiError, isDeterministicCommandCode, walletAccountView, growthTaskCardsView, progressionView, createResourceResolver, MappingError, classifyFailure, growthTaskClaimView, checkinView, exchangeCoinAmountForDiamonds, starterGiftView, capabilityView;
   return {
     setters: [function (module) {
       _extends = module.extends;
@@ -74015,6 +74499,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
       observeRoomRequest = module.observeRoomRequest;
       loginFarm = module.loginFarm;
       ensureSessionAdmission = module.ensureSessionAdmission;
+      reportCoinFarmStartupFailure = module.reportCoinFarmStartupFailure;
       trackFarmAction = module.trackFarmAction;
     }, function (module) {
       tu = module.snapshot;
@@ -74433,6 +74918,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           this.achievementReadVersion = 0;
           this.catalogReadAt = 0;
           this.catalogReadScope = '';
+          this.firstReadApplied = false;
           this.batchSaleLimit = MAX_BATCH_SELL_ITEMS;
           this.saleCapability = void 0;
           /** M11 签到读模型(AC02):签到资格/当日奖励/连续天数/截止全部来自服务端,不用原型本地奖励表。 */
@@ -75322,10 +75808,11 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           return collectionWrite;
         }();
         _proto.read = /*#__PURE__*/function () {
-          var _read = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee19(reuseCatalog, actionId) {
-            var entering, enterAttemptId, enterStartedAt, cancelEnter, _actor, loginReadyAt, roomReadyAt, _connection3, _generation, exchangeReadError, catalogScope, cachedCatalog, exchangeRead, _yield$Promise$all, _s, c, i, w, gift, p, t, o, readsReadyAt, coin, diamond, game, _i2, _arr2, id, crop, actorNow, _i3, _arr3, _this$lots$_id, _id, tracked, authoritative, totalTracked, adjusted, excess, head, keptTotal, missing, merged, _extends2, stateAppliedAt;
-            return _regeneratorRuntime().wrap(function _callee19$(_context20) {
-              while (1) switch (_context20.prev = _context20.next) {
+          var _read = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee20(reuseCatalog, actionId) {
+            var _this11 = this;
+            var entering, enterAttemptId, enterStartedAt, startup, step, failedRead, snapshotReceived, diagnose, cancelEnter, readStartup, _actor, loginReadyAt, roomReadyAt, _connection3, _generation, exchangeReadError, catalogScope, cachedCatalog, exchangeRead, _yield$Promise$all, _s, c, i, w, gift, p, t, o, readsReadyAt, coin, diamond, game, _i2, _arr2, id, crop, actorNow, _i3, _arr3, _this$lots$_id, _id, tracked, authoritative, totalTracked, adjusted, excess, head, keptTotal, missing, merged, _extends2, stateAppliedAt, _failedRead2;
+            return _regeneratorRuntime().wrap(function _callee20$(_context21) {
+              while (1) switch (_context21.prev = _context21.next) {
                 case 0:
                   if (reuseCatalog === void 0) {
                     reuseCatalog = false;
@@ -75336,52 +75823,104 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   entering = !this.connection && !this.ready;
                   enterAttemptId = entering ? telemetry.attempt('game_enter_attempt') : null;
                   enterStartedAt = Date.now();
+                  startup = !this.firstReadApplied;
+                  step = 'login', snapshotReceived = false;
+                  diagnose = function diagnose(stage, error) {
+                    if (startup && !_this11.disposed) reportCoinFarmStartupFailure(stage, Date.now() - enterStartedAt, error, snapshotReceived);
+                  };
                   cancelEnter = function cancelEnter() {
+                    diagnose('session-changed');
                     if (enterAttemptId !== null) telemetry.result(enterAttemptId, 'game_enter_result', false, {
                       durationMs: Date.now() - enterStartedAt,
                       errorCategory: 'cancelled'
                     });
                   };
-                  _context20.prev = 5;
-                  _context20.next = 8;
+                  readStartup = /*#__PURE__*/function () {
+                    var _ref4 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee19(name, read) {
+                      var value, _failedRead;
+                      return _regeneratorRuntime().wrap(function _callee19$(_context20) {
+                        while (1) switch (_context20.prev = _context20.next) {
+                          case 0:
+                            _context20.prev = 0;
+                            _context20.next = 3;
+                            return read();
+                          case 3:
+                            value = _context20.sent;
+                            if (name === 'snapshot') snapshotReceived = true;
+                            return _context20.abrupt("return", value);
+                          case 8:
+                            _context20.prev = 8;
+                            _context20.t0 = _context20["catch"](0);
+                            (_failedRead = failedRead) != null ? _failedRead : failedRead = name;
+                            throw _context20.t0;
+                          case 12:
+                          case "end":
+                            return _context20.stop();
+                        }
+                      }, _callee19, null, [[0, 8]]);
+                    }));
+                    return function readStartup(_x18, _x19) {
+                      return _ref4.apply(this, arguments);
+                    };
+                  }();
+                  _context21.prev = 9;
+                  _context21.next = 12;
                   return loginFarm();
-                case 8:
+                case 12:
                   if (!this.disposed) {
-                    _context20.next = 11;
+                    _context21.next = 15;
                     break;
                   }
                   cancelEnter();
-                  return _context20.abrupt("return");
-                case 11:
+                  return _context21.abrupt("return");
+                case 15:
                   _actor = farmApi.actorId;
                   loginReadyAt = Date.now(); // AC04:登录会话代号变化(重登=新会话,静默续取不换代)时重建 WS 连接,
                   // 旧连接入房凭证绑定的旧会话不得继续承载新会话的写命令;重建一律经 ensureConnection 串行化。
-                  _context20.next = 15;
+                  step = 'room';
+                  _context21.next = 20;
                   return this.ensureConnection(_actor);
-                case 15:
+                case 20:
                   roomReadyAt = Date.now(); // 评审 4254723522:等待重建期间主体再次切换时本轮读取作废,不发到非当前主体的连接上。
                   if (!(this.disposed || _actor !== farmApi.actorId)) {
-                    _context20.next = 19;
+                    _context21.next = 24;
                     break;
                   }
                   cancelEnter();
-                  return _context20.abrupt("return");
-                case 19:
+                  return _context21.abrupt("return");
+                case 24:
                   _connection3 = this.connection, _generation = farmApi.generation;
                   exchangeReadError = '';
                   if (this.account !== _actor || this.connectionGeneration !== _generation) this.collection = null;
                   catalogScope = _actor + ':' + _generation, cachedCatalog = reuseCatalog && this.catalog && this.catalogReadScope === catalogScope && Date.now() - this.catalogReadAt < 30000 ? this.catalog : null;
-                  exchangeRead = farmApi.exchangeOptions(actionId)["catch"](function (error) {
-                    if (!(error instanceof FarmApiError)) throw error;
-                    var failure = error;
-                    if (failure.status === 401 || !(failure.status !== undefined && failure.status >= 500 && failure.status < 600 || ['NETWORK_ERROR', 'INVALID_RESPONSE', 'CAPABILITY_DISABLED'].includes(failure.code))) throw error;
-                    exchangeReadError = '兑换服务暂不可用，请稍后重试';
-                    return null;
-                  });
-                  _context20.next = 26;
-                  return Promise.all([this.readSnapshot(_connection3, actionId), cachedCatalog != null ? cachedCatalog : farmApi.gameCatalog(actionId), farmApi.gameInventory(actionId), farmApi.wallet(actionId), farmApi.starterGift(actionId), farmApi.playerProgression(actionId), farmApi.playerGrowthTasks(actionId), exchangeRead]);
-                case 26:
-                  _yield$Promise$all = _context20.sent;
+                  step = 'parallel-reads';
+                  exchangeRead = function exchangeRead() {
+                    return farmApi.exchangeOptions(actionId)["catch"](function (error) {
+                      if (!(error instanceof FarmApiError)) throw error;
+                      var failure = error;
+                      if (failure.status === 401 || !(failure.status !== undefined && failure.status >= 500 && failure.status < 600 || ['NETWORK_ERROR', 'INVALID_RESPONSE', 'CAPABILITY_DISABLED'].includes(failure.code))) throw error;
+                      exchangeReadError = '兑换服务暂不可用，请稍后重试';
+                      return null;
+                    });
+                  };
+                  _context21.next = 32;
+                  return Promise.all([readStartup('snapshot', function () {
+                    return _this11.readSnapshot(_connection3, actionId);
+                  }), readStartup('catalog', function () {
+                    return cachedCatalog != null ? cachedCatalog : farmApi.gameCatalog(actionId);
+                  }), readStartup('inventory', function () {
+                    return farmApi.gameInventory(actionId);
+                  }), readStartup('wallet', function () {
+                    return farmApi.wallet(actionId);
+                  }), readStartup('starter-gift', function () {
+                    return farmApi.starterGift(actionId);
+                  }), readStartup('progression', function () {
+                    return farmApi.playerProgression(actionId);
+                  }), readStartup('growth-tasks', function () {
+                    return farmApi.playerGrowthTasks(actionId);
+                  }), readStartup('exchange-options', exchangeRead)]);
+                case 32:
+                  _yield$Promise$all = _context21.sent;
                   _s = _yield$Promise$all[0];
                   c = _yield$Promise$all[1];
                   i = _yield$Promise$all[2];
@@ -75390,20 +75929,21 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   p = _yield$Promise$all[5];
                   t = _yield$Promise$all[6];
                   o = _yield$Promise$all[7];
+                  step = 'apply-state';
                   readsReadyAt = Date.now();
                   if (!(this.disposed || _actor !== farmApi.actorId || _generation !== farmApi.generation || _connection3 !== this.connection)) {
-                    _context20.next = 39;
+                    _context21.next = 46;
                     break;
                   }
                   cancelEnter();
-                  return _context20.abrupt("return");
-                case 39:
+                  return _context21.abrupt("return");
+                case 46:
                   if (!(_s.plots.length > 8)) {
-                    _context20.next = 41;
+                    _context21.next = 48;
                     break;
                   }
                   throw Error('当前农场暂时无法显示，请稍后重试');
-                case 41:
+                case 48:
                   this.clockOffset = serverClockOffsetMs(_s.serverTime, Date.now());
                   this.starterAvailable = gift.claimStatus === 'available';
                   this.snap = _s;
@@ -75442,11 +75982,11 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   }));
                   coin = walletAccountView(w, 'coin');
                   if (coin.known) {
-                    _context20.next = 60;
+                    _context21.next = 67;
                     break;
                   }
                   throw new MappingError('钱包响应缺少 coin 账户');
-                case 60:
+                case 67:
                   diamond = walletAccountView(w, 'diamond'); // M04:钻石余额保留服务端原字符串展示;账户缺失显示「—」,不静默当 0。
                   this.diamonds = diamond.known ? diamond.available : '—';
                   // M04/#845:金币余额保留服务端精确字符串,供整钻换算(exchangeStatus)使用。
@@ -75526,6 +76066,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   this.ready = true;
                   this.reconnectAttempt = 0;
                   this.changed(game);
+                  this.firstReadApplied = true;
                   if (!reuseCatalog) this.refreshAtlasBadge();
                   stateAppliedAt = Date.now();
                   console.info('[farm.read]', JSON.stringify({
@@ -75540,21 +76081,22 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   if (enterAttemptId !== null) telemetry.result(enterAttemptId, 'game_enter_result', true, {
                     durationMs: Date.now() - enterStartedAt
                   });
-                  _context20.next = 88;
+                  _context21.next = 97;
                   break;
-                case 84:
-                  _context20.prev = 84;
-                  _context20.t0 = _context20["catch"](5);
+                case 92:
+                  _context21.prev = 92;
+                  _context21.t0 = _context21["catch"](9);
+                  diagnose((_failedRead2 = failedRead) != null ? _failedRead2 : step, _context21.t0);
                   if (enterAttemptId !== null) telemetry.result(enterAttemptId, 'game_enter_result', false, {
                     durationMs: Date.now() - enterStartedAt,
-                    errorCategory: telemetryErrorCategory(_context20.t0.code, _context20.t0)
+                    errorCategory: telemetryErrorCategory(_context21.t0.code, _context21.t0)
                   });
-                  throw _context20.t0;
-                case 88:
+                  throw _context21.t0;
+                case 97:
                 case "end":
-                  return _context20.stop();
+                  return _context21.stop();
               }
-            }, _callee19, this, [[5, 84]]);
+            }, _callee20, this, [[9, 92]]);
           }));
           function read(_x16, _x17) {
             return _read.apply(this, arguments);
@@ -75596,7 +76138,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           });
         };
         _proto.batchSaleAvailable = function batchSaleAvailable(selectedOnly) {
-          var _this11 = this;
+          var _this12 = this;
           if (selectedOnly === void 0) {
             selectedOnly = false;
           }
@@ -75610,7 +76152,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           };
           if ((cached == null ? void 0 : cached.connection) === connection && cached.generation === generation && Date.now() < cached.until) return cached.value.then(hasFeature);
           var request = farmApi.bootstrap().then(function (config) {
-            return !_this11.disposed && connection === _this11.connection && actor === farmApi.actorId && generation === farmApi.generation ? config.supportedFeatures : [];
+            return !_this12.disposed && connection === _this12.connection && actor === farmApi.actorId && generation === farmApi.generation ? config.supportedFeatures : [];
           });
           this.saleCapability = {
             connection: connection,
@@ -75619,8 +76161,8 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
             value: request
           };
           return request.then(hasFeature)["catch"](function (error) {
-            var _this11$saleCapabilit;
-            if (((_this11$saleCapabilit = _this11.saleCapability) == null ? void 0 : _this11$saleCapabilit.value) === request) _this11.saleCapability = undefined;
+            var _this12$saleCapabilit;
+            if (((_this12$saleCapabilit = _this12.saleCapability) == null ? void 0 : _this12$saleCapabilit.value) === request) _this12.saleCapability = undefined;
             throw error;
           });
         };
@@ -75747,83 +76289,83 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
          */;
         _proto.intentConnection = /*#__PURE__*/
         function () {
-          var _intentConnection = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee20(name, params, accepted, newIntentKey, actionId) {
+          var _intentConnection = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee21(name, params, accepted, newIntentKey, actionId) {
             var connection, raw, prior, key;
-            return _regeneratorRuntime().wrap(function _callee20$(_context21) {
-              while (1) switch (_context21.prev = _context21.next) {
+            return _regeneratorRuntime().wrap(function _callee21$(_context22) {
+              while (1) switch (_context22.prev = _context22.next) {
                 case 0:
                   if (accepted === void 0) {
                     accepted = function accepted() {};
                   }
                   if (!(this.connectionGeneration !== farmApi.generation)) {
-                    _context21.next = 4;
+                    _context22.next = 4;
                     break;
                   }
-                  _context21.next = 4;
+                  _context22.next = 4;
                   return this.read(false, actionId);
                 case 4:
                   connection = this.connection;
                   if (!(this.disposed || !this.ready || !connection || connection.closed || this.account !== farmApi.actorId || !this.snap)) {
-                    _context21.next = 7;
+                    _context22.next = 7;
                     break;
                   }
                   throw Error('尚未连接农场，请先刷新');
                 case 7:
                   raw = sys.localStorage.getItem(this.storageKey()), prior = raw ? JSON.parse(raw) : null;
                   if (!sys.localStorage.getItem(this.collectionStorageKey())) {
-                    _context21.next = 10;
+                    _context22.next = 10;
                     break;
                   }
                   throw Error('请先到宝藏罐恢复上一笔操作');
                 case 10:
                   if (!(prior && (prior.name !== name || JSON.stringify(prior.params) !== JSON.stringify(params)))) {
-                    _context21.next = 12;
+                    _context22.next = 12;
                     break;
                   }
                   throw Error('上一笔请求结果待确认，请先恢复原操作');
                 case 12:
                   if (!prior) {
-                    _context21.next = 14;
+                    _context22.next = 14;
                     break;
                   }
-                  return _context21.abrupt("return", this.submit(connection, prior, accepted, actionId));
+                  return _context22.abrupt("return", this.submit(connection, prior, accepted, actionId));
                 case 14:
                   // One watering intent per planting, including retries/reinstalls/another device.
                   // The server's permanent idempotency record remains the authority, not this cache.
                   key = name === 'farm.care' && params.action === 'water' ? 'water-once-' + params.plantingId : newIntentKey != null ? newIntentKey : operationKey();
-                  return _context21.abrupt("return", this.submit(connection, {
+                  return _context22.abrupt("return", this.submit(connection, {
                     name: name,
                     params: params,
                     key: key
                   }, accepted, actionId));
                 case 16:
                 case "end":
-                  return _context21.stop();
+                  return _context22.stop();
               }
-            }, _callee20, this);
+            }, _callee21, this);
           }));
-          function intentConnection(_x18, _x19, _x20, _x21, _x22) {
+          function intentConnection(_x20, _x21, _x22, _x23, _x24) {
             return _intentConnection.apply(this, arguments);
           }
           return intentConnection;
         }() /** 具名写命令入口(busy 守卫在此):兑换/装饰/好友命令共用;await 确保 busy 覆盖整个在途区间。 */;
         _proto.dispatch = /*#__PURE__*/
         function () {
-          var _dispatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee21(name, params, key) {
-            var _this12 = this;
-            return _regeneratorRuntime().wrap(function _callee21$(_context22) {
-              while (1) switch (_context22.prev = _context22.next) {
+          var _dispatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee22(name, params, key) {
+            var _this13 = this;
+            return _regeneratorRuntime().wrap(function _callee22$(_context23) {
+              while (1) switch (_context23.prev = _context23.next) {
                 case 0:
-                  return _context22.abrupt("return", this.tracedAction(name, function (actionId) {
-                    return _this12.intentConnection(name, params, undefined, key, actionId);
+                  return _context23.abrupt("return", this.tracedAction(name, function (actionId) {
+                    return _this13.intentConnection(name, params, undefined, key, actionId);
                   }));
                 case 1:
                 case "end":
-                  return _context22.stop();
+                  return _context23.stop();
               }
-            }, _callee21, this);
+            }, _callee22, this);
           }));
-          function dispatch(_x23, _x24, _x25) {
+          function dispatch(_x25, _x26, _x27) {
             return _dispatch.apply(this, arguments);
           }
           return dispatch;
@@ -75878,67 +76420,67 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
         /** 好友农场只读(friend.farm.get,AC03):返回脱敏快照;写命令的 plantingId 与 allowedActions 白名单以此为准,不入待恢复队列(读命令无幂等语义)。 */;
         _proto.friendFarm = /*#__PURE__*/
         function () {
-          var _friendFarm = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee22(friendId) {
+          var _friendFarm = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee23(friendId) {
             var connection, actor, generation, result;
-            return _regeneratorRuntime().wrap(function _callee22$(_context23) {
-              while (1) switch (_context23.prev = _context23.next) {
+            return _regeneratorRuntime().wrap(function _callee23$(_context24) {
+              while (1) switch (_context24.prev = _context24.next) {
                 case 0:
                   if (!(!this.disposed && (!this.connection || this.connection.closed || this.account !== farmApi.actorId || this.connectionGeneration !== farmApi.generation))) {
-                    _context23.next = 5;
+                    _context24.next = 5;
                     break;
                   }
-                  _context23.next = 3;
+                  _context24.next = 3;
                   return this.read();
                 case 3:
-                  _context23.next = 0;
+                  _context24.next = 0;
                   break;
                 case 5:
                   connection = this.connection, actor = farmApi.actorId, generation = farmApi.generation;
                   if (!(this.disposed || !connection)) {
-                    _context23.next = 8;
+                    _context24.next = 8;
                     break;
                   }
                   throw Error('尚未连接农场，请先刷新');
                 case 8:
-                  _context23.next = 10;
+                  _context24.next = 10;
                   return ru(connection, friendId);
                 case 10:
-                  result = _context23.sent;
+                  result = _context24.sent;
                   if (!(actor !== farmApi.actorId || generation !== farmApi.generation)) {
-                    _context23.next = 13;
+                    _context24.next = 13;
                     break;
                   }
                   throw Error('账号已变化，请重新查看好友农场');
                 case 13:
-                  return _context23.abrupt("return", result);
+                  return _context24.abrupt("return", result);
                 case 14:
                 case "end":
-                  return _context23.stop();
+                  return _context24.stop();
               }
-            }, _callee22, this);
+            }, _callee23, this);
           }));
-          function friendFarm(_x26) {
+          function friendFarm(_x28) {
             return _friendFarm.apply(this, arguments);
           }
           return friendFarm;
         }() /** 成长任务卡只读(#825):任务列表/进度/状态全部来自服务端实例,不在页面本地统计。 */;
         _proto.growthTaskList = /*#__PURE__*/
         function () {
-          var _growthTaskList = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee23() {
-            return _regeneratorRuntime().wrap(function _callee23$(_context24) {
-              while (1) switch (_context24.prev = _context24.next) {
+          var _growthTaskList = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee24() {
+            return _regeneratorRuntime().wrap(function _callee24$(_context25) {
+              while (1) switch (_context25.prev = _context25.next) {
                 case 0:
-                  _context24.t0 = growthTaskCardsView;
-                  _context24.next = 3;
+                  _context25.t0 = growthTaskCardsView;
+                  _context25.next = 3;
                   return farmApi.playerGrowthTasks();
                 case 3:
-                  _context24.t1 = _context24.sent;
-                  return _context24.abrupt("return", (0, _context24.t0)(_context24.t1));
+                  _context25.t1 = _context25.sent;
+                  return _context25.abrupt("return", (0, _context25.t0)(_context25.t1));
                 case 5:
                 case "end":
-                  return _context24.stop();
+                  return _context25.stop();
               }
-            }, _callee23);
+            }, _callee24);
           }));
           function growthTaskList() {
             return _growthTaskList.apply(this, arguments);
@@ -75952,26 +76494,26 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
 
         _proto.claimTask = /*#__PURE__*/
         function () {
-          var _claimTask = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee24(taskInstanceId, inline) {
-            var _this13 = this;
+          var _claimTask = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee25(taskInstanceId, inline) {
+            var _this14 = this;
             var _actor2, _generation2, current, keyName, key, result, _receipt3, tasks;
-            return _regeneratorRuntime().wrap(function _callee24$(_context25) {
-              while (1) switch (_context25.prev = _context25.next) {
+            return _regeneratorRuntime().wrap(function _callee25$(_context26) {
+              while (1) switch (_context26.prev = _context26.next) {
                 case 0:
                   if (inline === void 0) {
                     inline = false;
                   }
                   if (!this.busy) {
-                    _context25.next = 3;
+                    _context26.next = 3;
                     break;
                   }
                   throw Error('上一笔操作处理中，请稍候');
                 case 3:
                   this.busy = true;
-                  _context25.prev = 4;
+                  _context26.prev = 4;
                   _actor2 = farmApi.actorId, _generation2 = farmApi.generation;
                   current = function current() {
-                    return !_this13.disposed && _actor2 === farmApi.actorId && _generation2 === farmApi.generation;
+                    return !_this14.disposed && _actor2 === farmApi.actorId && _generation2 === farmApi.generation;
                   };
                   keyName = 'farm.game.growth-claim.' + API_BASE + '.' + _actor2 + '.' + taskInstanceId;
                   key = sys.localStorage.getItem(keyName);
@@ -75979,14 +76521,14 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     key = operationKey();
                     sys.localStorage.setItem(keyName, key);
                   }
-                  _context25.prev = 10;
-                  _context25.next = 13;
+                  _context26.prev = 10;
+                  _context26.next = 13;
                   return farmApi.claimGrowthTask(taskInstanceId, key);
                 case 13:
-                  result = _context25.sent;
+                  result = _context26.sent;
                   sys.localStorage.removeItem(keyName);
                   if (current()) {
-                    _context25.next = 17;
+                    _context26.next = 17;
                     break;
                   }
                   throw Error('奖励已领取，请查看原账号');
@@ -76007,48 +76549,48 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     })
                   });
                   if (!inline) {
-                    _context25.next = 24;
+                    _context26.next = 24;
                     break;
                   }
                   this.refreshRequested = true;
-                  _context25.next = 32;
+                  _context26.next = 32;
                   break;
                 case 24:
-                  _context25.prev = 24;
-                  _context25.next = 27;
+                  _context26.prev = 24;
+                  _context26.next = 27;
                   return this.read();
                 case 27:
-                  _context25.next = 32;
+                  _context26.next = 32;
                   break;
                 case 29:
-                  _context25.prev = 29;
-                  _context25.t0 = _context25["catch"](24);
+                  _context26.prev = 29;
+                  _context26.t0 = _context26["catch"](24);
                   this.refreshRequested = true;
                 case 32:
                   if (current()) {
-                    _context25.next = 34;
+                    _context26.next = 34;
                     break;
                   }
                   throw Error('奖励已领取，请查看原账号');
                 case 34:
                   if (!inline) this.notify(result.fertilizerReward ? '肥料 ×' + result.fertilizerReward + ' 已领取' : '奖励已领取');
-                  return _context25.abrupt("return", _receipt3);
+                  return _context26.abrupt("return", _receipt3);
                 case 38:
-                  _context25.prev = 38;
-                  _context25.t1 = _context25["catch"](10);
-                  if (classifyFailure(_context25.t1).clearPending) sys.localStorage.removeItem(keyName);
-                  throw _context25.t1;
+                  _context26.prev = 38;
+                  _context26.t1 = _context26["catch"](10);
+                  if (classifyFailure(_context26.t1).clearPending) sys.localStorage.removeItem(keyName);
+                  throw _context26.t1;
                 case 42:
-                  _context25.prev = 42;
+                  _context26.prev = 42;
                   this.busy = false;
-                  return _context25.finish(42);
+                  return _context26.finish(42);
                 case 45:
                 case "end":
-                  return _context25.stop();
+                  return _context26.stop();
               }
-            }, _callee24, this, [[4,, 42, 45], [10, 38], [24, 29]]);
+            }, _callee25, this, [[4,, 42, 45], [10, 38], [24, 29]]);
           }));
-          function claimTask(_x27, _x28) {
+          function claimTask(_x29, _x30) {
             return _claimTask.apply(this, arguments);
           }
           return claimTask;
@@ -76079,35 +76621,35 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           void this.checkinStatus()["catch"](function () {});
         };
         _proto.checkinStatus = /*#__PURE__*/function () {
-          var _checkinStatus = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee25() {
+          var _checkinStatus = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee26() {
             var request, actor, generation, status;
-            return _regeneratorRuntime().wrap(function _callee25$(_context26) {
-              while (1) switch (_context26.prev = _context26.next) {
+            return _regeneratorRuntime().wrap(function _callee26$(_context27) {
+              while (1) switch (_context27.prev = _context27.next) {
                 case 0:
                   request = ++this.checkinRequest, actor = farmApi.actorId, generation = farmApi.generation;
-                  _context26.prev = 1;
-                  _context26.t0 = checkinView;
-                  _context26.next = 5;
+                  _context27.prev = 1;
+                  _context27.t0 = checkinView;
+                  _context27.next = 5;
                   return farmApi.gameCheckin();
                 case 5:
-                  _context26.t1 = _context26.sent;
-                  status = (0, _context26.t0)(_context26.t1);
+                  _context27.t1 = _context27.sent;
+                  status = (0, _context27.t0)(_context27.t1);
                   if (!this.disposed && request === this.checkinRequest && actor === farmApi.actorId && generation === farmApi.generation) this.checkinBadge = {
                     actor: actor,
                     generation: generation,
                     day: status.businessDate,
                     eligible: status.eligible
                   };
-                  return _context26.abrupt("return", status);
+                  return _context27.abrupt("return", status);
                 case 9:
-                  _context26.prev = 9;
+                  _context27.prev = 9;
                   if (request === this.checkinRequest) this.checkinRead = false;
-                  return _context26.finish(9);
+                  return _context27.finish(9);
                 case 12:
                 case "end":
-                  return _context26.stop();
+                  return _context27.stop();
               }
-            }, _callee25, this, [[1,, 9, 12]]);
+            }, _callee26, this, [[1,, 9, 12]]);
           }));
           function checkinStatus() {
             return _checkinStatus.apply(this, arguments);
@@ -76164,27 +76706,27 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
         /** 兑换规则/额度读模型(AC01):服务端权威投影+按当前金币余额与当日剩余额度的最大可兑整钻(精确整数换算);不本地决定比例或额度。 */;
         _proto.refreshExchangeWallet = /*#__PURE__*/
         function () {
-          var _refreshExchangeWallet = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee26(current) {
+          var _refreshExchangeWallet = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee27(current) {
             var actor, generation, _yield$Promise$all2, wallet, options, coin, diamond, diamonds, changed;
-            return _regeneratorRuntime().wrap(function _callee26$(_context27) {
-              while (1) switch (_context27.prev = _context27.next) {
+            return _regeneratorRuntime().wrap(function _callee27$(_context28) {
+              while (1) switch (_context28.prev = _context28.next) {
                 case 0:
                   actor = farmApi.actorId, generation = farmApi.generation;
-                  _context27.next = 3;
+                  _context28.next = 3;
                   return Promise.all([farmApi.wallet(), farmApi.exchangeOptions()]);
                 case 3:
-                  _yield$Promise$all2 = _context27.sent;
+                  _yield$Promise$all2 = _context28.sent;
                   wallet = _yield$Promise$all2[0];
                   options = _yield$Promise$all2[1];
                   if (!(this.disposed || actor !== farmApi.actorId || generation !== farmApi.generation || !current())) {
-                    _context27.next = 8;
+                    _context28.next = 8;
                     break;
                   }
-                  return _context27.abrupt("return", false);
+                  return _context28.abrupt("return", false);
                 case 8:
                   coin = walletAccountView(wallet, 'coin'), diamond = walletAccountView(wallet, 'diamond');
                   if (coin.known) {
-                    _context27.next = 11;
+                    _context28.next = 11;
                     break;
                   }
                   throw Error('钱包缺少金币余额');
@@ -76195,14 +76737,14 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   this.exchangeReadError = '';
                   this.coinBalance = coin.available;
                   this.diamonds = diamonds;
-                  return _context27.abrupt("return", changed);
+                  return _context28.abrupt("return", changed);
                 case 18:
                 case "end":
-                  return _context27.stop();
+                  return _context28.stop();
               }
-            }, _callee26, this);
+            }, _callee27, this);
           }));
-          function refreshExchangeWallet(_x29) {
+          function refreshExchangeWallet(_x31) {
             return _refreshExchangeWallet.apply(this, arguments);
           }
           return refreshExchangeWallet;
@@ -76222,93 +76764,8 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
          * 预览绑定发起主体与连接代号,报价在途期间主体/代号切换则弃用不暂存。 */;
         _proto.quoteExchange = /*#__PURE__*/
         function () {
-          var _quoteExchange = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee27(diamonds) {
+          var _quoteExchange = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee28(diamonds) {
             var coinAmount, actorId, _generation3, quote;
-            return _regeneratorRuntime().wrap(function _callee27$(_context28) {
-              while (1) switch (_context28.prev = _context28.next) {
-                case 0:
-                  if (!this.busy) {
-                    _context28.next = 2;
-                    break;
-                  }
-                  throw Error('上一笔操作处理中，请稍候');
-                case 2:
-                  this.busy = true;
-                  _context28.prev = 3;
-                  if (!this.exchangePending()) {
-                    _context28.next = 6;
-                    break;
-                  }
-                  throw Error('上一笔兑换结果待确认，请先恢复原操作');
-                case 6:
-                  if (!(this.connectionGeneration !== farmApi.generation)) {
-                    _context28.next = 9;
-                    break;
-                  }
-                  _context28.next = 9;
-                  return this.read();
-                case 9:
-                  if (this.ready) {
-                    _context28.next = 11;
-                    break;
-                  }
-                  throw Error('尚未连接农场，请先刷新');
-                case 11:
-                  if (this.exchangeOptions) {
-                    _context28.next = 13;
-                    break;
-                  }
-                  throw Error(this.exchangeReadError || '兑换服务暂不可用，请稍后重试');
-                case 13:
-                  coinAmount = exchangeCoinAmountForDiamonds(this.exchangeOptions, diamonds);
-                  if (!(coinAmount === null)) {
-                    _context28.next = 16;
-                    break;
-                  }
-                  throw Error('请选择能精确兑换的整数钻石数量');
-                case 16:
-                  actorId = farmApi.actorId, _generation3 = this.connectionGeneration;
-                  _context28.next = 19;
-                  return farmApi.exchangeQuote(coinAmount);
-                case 19:
-                  quote = _context28.sent;
-                  if (!(farmApi.actorId !== actorId || this.connectionGeneration !== _generation3)) {
-                    _context28.next = 22;
-                    break;
-                  }
-                  throw Error('账号或连接已切换，请重新获取兑换报价');
-                case 22:
-                  this.pendingExchange = {
-                    quote: quote,
-                    diamonds: diamonds,
-                    key: operationKey(),
-                    actorId: actorId,
-                    generation: _generation3
-                  };
-                  return _context28.abrupt("return", quote);
-                case 24:
-                  _context28.prev = 24;
-                  this.busy = false;
-                  return _context28.finish(24);
-                case 27:
-                case "end":
-                  return _context28.stop();
-              }
-            }, _callee27, this, [[3,, 24, 27]]);
-          }));
-          function quoteExchange(_x30) {
-            return _quoteExchange.apply(this, arguments);
-          }
-          return quoteExchange;
-        }()
-        /** 确认执行(AC02/AC03):明确确认后才消费预览;先落待恢复意图再发送,成功后
-         * 清槽并重读权威钱包/额度/流水;确定性拒绝清槽并上抛原文(重新报价重新确认);
-         * 结果未知保留原键原参(AC08),等待原意图恢复。 */;
-
-        _proto.confirmExchange = /*#__PURE__*/
-        function () {
-          var _confirmExchange = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee28() {
-            var actorId, result;
             return _regeneratorRuntime().wrap(function _callee28$(_context29) {
               while (1) switch (_context29.prev = _context29.next) {
                 case 0:
@@ -76320,49 +76777,79 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                 case 2:
                   this.busy = true;
                   _context29.prev = 3;
-                  if (!(this.connectionGeneration !== farmApi.generation)) {
-                    _context29.next = 7;
+                  if (!this.exchangePending()) {
+                    _context29.next = 6;
                     break;
                   }
-                  _context29.next = 7;
+                  throw Error('上一笔兑换结果待确认，请先恢复原操作');
+                case 6:
+                  if (!(this.connectionGeneration !== farmApi.generation)) {
+                    _context29.next = 9;
+                    break;
+                  }
+                  _context29.next = 9;
                   return this.read();
-                case 7:
-                  // 评审 P2:登录/重建完成后再固定主体——冷启动登录前 farmApi.actorId 为空,
-                  // 提前捕获会读空槽、遗漏已落盘的真实意图。
-                  actorId = farmApi.actorId;
-                  _context29.next = 10;
-                  return this.executeExchangeIntent('confirm', actorId);
-                case 10:
-                  result = _context29.sent;
-                  if (!(result === null)) {
+                case 9:
+                  if (this.ready) {
+                    _context29.next = 11;
+                    break;
+                  }
+                  throw Error('尚未连接农场，请先刷新');
+                case 11:
+                  if (this.exchangeOptions) {
                     _context29.next = 13;
                     break;
                   }
-                  throw Error('请先获取兑换报价并确认');
+                  throw Error(this.exchangeReadError || '兑换服务暂不可用，请稍后重试');
                 case 13:
-                  return _context29.abrupt("return", result);
-                case 14:
-                  _context29.prev = 14;
+                  coinAmount = exchangeCoinAmountForDiamonds(this.exchangeOptions, diamonds);
+                  if (!(coinAmount === null)) {
+                    _context29.next = 16;
+                    break;
+                  }
+                  throw Error('请选择能精确兑换的整数钻石数量');
+                case 16:
+                  actorId = farmApi.actorId, _generation3 = this.connectionGeneration;
+                  _context29.next = 19;
+                  return farmApi.exchangeQuote(coinAmount);
+                case 19:
+                  quote = _context29.sent;
+                  if (!(farmApi.actorId !== actorId || this.connectionGeneration !== _generation3)) {
+                    _context29.next = 22;
+                    break;
+                  }
+                  throw Error('账号或连接已切换，请重新获取兑换报价');
+                case 22:
+                  this.pendingExchange = {
+                    quote: quote,
+                    diamonds: diamonds,
+                    key: operationKey(),
+                    actorId: actorId,
+                    generation: _generation3
+                  };
+                  return _context29.abrupt("return", quote);
+                case 24:
+                  _context29.prev = 24;
                   this.busy = false;
-                  return _context29.finish(14);
-                case 17:
+                  return _context29.finish(24);
+                case 27:
                 case "end":
                   return _context29.stop();
               }
-            }, _callee28, this, [[3,, 14, 17]]);
+            }, _callee28, this, [[3,, 24, 27]]);
           }));
-          function confirmExchange() {
-            return _confirmExchange.apply(this, arguments);
+          function quoteExchange(_x32) {
+            return _quoteExchange.apply(this, arguments);
           }
-          return confirmExchange;
+          return quoteExchange;
         }()
-        /** 原意图恢复(AC08):冷启动/断网/丢回执后按存储的原报价 ID+幂等键+原参数重放;
-         * 绝不消费会话内未确认预览(评审 P1:恢复替玩家确认并扣币=违反明确确认);
-         * 无待恢复意图时同步权威数据并提示,不新建兑换。 */;
+        /** 确认执行(AC02/AC03):明确确认后才消费预览;先落待恢复意图再发送,成功后
+         * 清槽并重读权威钱包/额度/流水;确定性拒绝清槽并上抛原文(重新报价重新确认);
+         * 结果未知保留原键原参(AC08),等待原意图恢复。 */;
 
-        _proto.recoverExchange = /*#__PURE__*/
+        _proto.confirmExchange = /*#__PURE__*/
         function () {
-          var _recoverExchange = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee29() {
+          var _confirmExchange = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee29() {
             var actorId, result;
             return _regeneratorRuntime().wrap(function _callee29$(_context30) {
               while (1) switch (_context30.prev = _context30.next) {
@@ -76382,33 +76869,88 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   _context30.next = 7;
                   return this.read();
                 case 7:
+                  // 评审 P2:登录/重建完成后再固定主体——冷启动登录前 farmApi.actorId 为空,
+                  // 提前捕获会读空槽、遗漏已落盘的真实意图。
+                  actorId = farmApi.actorId;
+                  _context30.next = 10;
+                  return this.executeExchangeIntent('confirm', actorId);
+                case 10:
+                  result = _context30.sent;
+                  if (!(result === null)) {
+                    _context30.next = 13;
+                    break;
+                  }
+                  throw Error('请先获取兑换报价并确认');
+                case 13:
+                  return _context30.abrupt("return", result);
+                case 14:
+                  _context30.prev = 14;
+                  this.busy = false;
+                  return _context30.finish(14);
+                case 17:
+                case "end":
+                  return _context30.stop();
+              }
+            }, _callee29, this, [[3,, 14, 17]]);
+          }));
+          function confirmExchange() {
+            return _confirmExchange.apply(this, arguments);
+          }
+          return confirmExchange;
+        }()
+        /** 原意图恢复(AC08):冷启动/断网/丢回执后按存储的原报价 ID+幂等键+原参数重放;
+         * 绝不消费会话内未确认预览(评审 P1:恢复替玩家确认并扣币=违反明确确认);
+         * 无待恢复意图时同步权威数据并提示,不新建兑换。 */;
+
+        _proto.recoverExchange = /*#__PURE__*/
+        function () {
+          var _recoverExchange = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee30() {
+            var actorId, result;
+            return _regeneratorRuntime().wrap(function _callee30$(_context31) {
+              while (1) switch (_context31.prev = _context31.next) {
+                case 0:
+                  if (!this.busy) {
+                    _context31.next = 2;
+                    break;
+                  }
+                  throw Error('上一笔操作处理中，请稍候');
+                case 2:
+                  this.busy = true;
+                  _context31.prev = 3;
+                  if (!(this.connectionGeneration !== farmApi.generation)) {
+                    _context31.next = 7;
+                    break;
+                  }
+                  _context31.next = 7;
+                  return this.read();
+                case 7:
                   // 评审 P2:登录/重建完成后再固定主体——冷启动登录前主体为空(会读空槽
                   // 遗漏真实意图),重建在途期间切换则按完成后的主体收敛,不以新账号凭证
                   // 发送旧主体的意图。
                   actorId = farmApi.actorId;
-                  _context30.next = 10;
+                  _context31.next = 10;
                   return this.executeExchangeIntent('recover', actorId);
                 case 10:
-                  result = _context30.sent;
+                  result = _context31.sent;
                   if (!(result === null)) {
-                    _context30.next = 15;
+                    _context31.next = 15;
                     break;
                   }
-                  _context30.next = 14;
+                  _context31.next = 14;
                   return this.read();
                 case 14:
                   if (farmApi.actorId === actorId) this.notify('数据已同步');
                 case 15:
-                  return _context30.abrupt("return", result);
+                  return _context31.abrupt("return", result);
                 case 16:
-                  _context30.prev = 16;
+                  _context31.prev = 16;
                   this.busy = false;
-                  return _context30.finish(16);
+                  return _context31.finish(16);
                 case 19:
                 case "end":
-                  return _context30.stop();
+                  return _context31.stop();
               }
-            }, _callee29, this, [[3,, 16, 19]]);
+            }, _callee30, this, [[3,, 16, 19]]);
           }));
           function recoverExchange() {
             return _recoverExchange.apply(this, arguments);
@@ -76423,10 +76965,10 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
 
         _proto.executeExchangeIntent = /*#__PURE__*/
         function () {
-          var _executeExchangeIntent = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee30(mode, actorId) {
+          var _executeExchangeIntent = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee31(mode, actorId) {
             var stored, preview, fromPreview, intent, result, current, _current;
-            return _regeneratorRuntime().wrap(function _callee30$(_context31) {
-              while (1) switch (_context31.prev = _context31.next) {
+            return _regeneratorRuntime().wrap(function _callee31$(_context32) {
+              while (1) switch (_context32.prev = _context32.next) {
                 case 0:
                   stored = this.exchangePendingFor(actorId);
                   preview = mode === 'confirm' ? this.takeExchangePreview() : null;
@@ -76439,68 +76981,68 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     coinAmount: preview.quote.coinAmount
                   };
                   if (intent) {
-                    _context31.next = 7;
+                    _context32.next = 7;
                     break;
                   }
-                  return _context31.abrupt("return", null);
+                  return _context32.abrupt("return", null);
                 case 7:
                   this.saveExchangePendingFor(actorId, intent);
-                  _context31.prev = 8;
-                  _context31.next = 11;
+                  _context32.prev = 8;
+                  _context32.next = 11;
                   return farmApi.exchangeConfirm(intent.exchangeQuoteId, intent.key);
                 case 11:
-                  result = _context31.sent;
+                  result = _context32.sent;
                   current = this.exchangePendingFor(actorId);
                   if (farmApi.actorId === actorId && current && current.exchangeQuoteId === intent.exchangeQuoteId && current.key === intent.key) this.saveExchangePendingFor(actorId, null);
-                  _context31.prev = 14;
-                  _context31.next = 17;
+                  _context32.prev = 14;
+                  _context32.next = 17;
                   return this.read(true);
                 case 17:
-                  _context31.next = 23;
+                  _context32.next = 23;
                   break;
                 case 19:
-                  _context31.prev = 19;
-                  _context31.t0 = _context31["catch"](14);
+                  _context32.prev = 19;
+                  _context32.t0 = _context32["catch"](14);
                   this.ready = false;
                   throw Error('兑换已成功，数据刷新失败；请刷新连接，不要重复操作');
                 case 23:
-                  return _context31.abrupt("return", result);
+                  return _context32.abrupt("return", result);
                 case 26:
-                  _context31.prev = 26;
-                  _context31.t1 = _context31["catch"](8);
-                  if (classifyFailure(_context31.t1).clearPending) {
+                  _context32.prev = 26;
+                  _context32.t1 = _context32["catch"](8);
+                  if (classifyFailure(_context32.t1).clearPending) {
                     _current = this.exchangePendingFor(actorId);
                     if (farmApi.actorId === actorId && _current && _current.exchangeQuoteId === intent.exchangeQuoteId && _current.key === intent.key) this.saveExchangePendingFor(actorId, null);
                   }
-                  throw _context31.t1;
+                  throw _context32.t1;
                 case 30:
                 case "end":
-                  return _context31.stop();
+                  return _context32.stop();
               }
-            }, _callee30, this, [[8, 26], [14, 19]]);
+            }, _callee31, this, [[8, 26], [14, 19]]);
           }));
-          function executeExchangeIntent(_x31, _x32) {
+          function executeExchangeIntent(_x33, _x34) {
             return _executeExchangeIntent.apply(this, arguments);
           }
           return executeExchangeIntent;
         }() /** 礼包读模型(AC02):资格与奖励内容来自服务端资格快照,手动领取要求不变。 */;
         _proto.giftStatus = /*#__PURE__*/
         function () {
-          var _giftStatus = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee31() {
-            return _regeneratorRuntime().wrap(function _callee31$(_context32) {
-              while (1) switch (_context32.prev = _context32.next) {
+          var _giftStatus = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee32() {
+            return _regeneratorRuntime().wrap(function _callee32$(_context33) {
+              while (1) switch (_context33.prev = _context33.next) {
                 case 0:
-                  _context32.t0 = starterGiftView;
-                  _context32.next = 3;
+                  _context33.t0 = starterGiftView;
+                  _context33.next = 3;
                   return farmApi.starterGift();
                 case 3:
-                  _context32.t1 = _context32.sent;
-                  return _context32.abrupt("return", (0, _context32.t0)(_context32.t1));
+                  _context33.t1 = _context33.sent;
+                  return _context33.abrupt("return", (0, _context33.t0)(_context33.t1));
                 case 5:
                 case "end":
-                  return _context32.stop();
+                  return _context33.stop();
               }
-            }, _callee31);
+            }, _callee32);
           }));
           function giftStatus() {
             return _giftStatus.apply(this, arguments);
@@ -76514,21 +77056,21 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
         /** AC03 兑换能力读面:是否可用以 bootstrap supportedFeatures 为准;未就绪给明确禁用原因,页面据此置灰而非发可点击假入口。 */;
         _proto.redeemCapability = /*#__PURE__*/
         function () {
-          var _redeemCapability = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee32() {
-            return _regeneratorRuntime().wrap(function _callee32$(_context33) {
-              while (1) switch (_context33.prev = _context33.next) {
+          var _redeemCapability = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee33() {
+            return _regeneratorRuntime().wrap(function _callee33$(_context34) {
+              while (1) switch (_context34.prev = _context34.next) {
                 case 0:
-                  _context33.t0 = capabilityView;
-                  _context33.next = 3;
+                  _context34.t0 = capabilityView;
+                  _context34.next = 3;
                   return farmApi.bootstrap();
                 case 3:
-                  _context33.t1 = _context33.sent;
-                  return _context33.abrupt("return", (0, _context33.t0)(_context33.t1, 'redeem.coin'));
+                  _context34.t1 = _context34.sent;
+                  return _context34.abrupt("return", (0, _context34.t0)(_context34.t1, 'redeem.coin'));
                 case 5:
                 case "end":
-                  return _context33.stop();
+                  return _context34.stop();
               }
-            }, _callee32);
+            }, _callee33);
           }));
           function redeemCapability() {
             return _redeemCapability.apply(this, arguments);
@@ -76536,14 +77078,14 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           return redeemCapability;
         }();
         _proto.tracedAction = /*#__PURE__*/function () {
-          var _tracedAction = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee33(operation, run) {
+          var _tracedAction = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee34(operation, run) {
             var _beginFarmInteraction, actionId, finish, outcome, result;
-            return _regeneratorRuntime().wrap(function _callee33$(_context34) {
-              while (1) switch (_context34.prev = _context34.next) {
+            return _regeneratorRuntime().wrap(function _callee34$(_context35) {
+              while (1) switch (_context35.prev = _context35.next) {
                 case 0:
                   _beginFarmInteraction = beginFarmInteraction(operation), actionId = _beginFarmInteraction.actionId, finish = _beginFarmInteraction.finish;
                   if (!this.busy) {
-                    _context34.next = 4;
+                    _context35.next = 4;
                     break;
                   }
                   finish('blocked');
@@ -76551,45 +77093,45 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                 case 4:
                   this.busy = true;
                   outcome = 'error';
-                  _context34.prev = 6;
-                  _context34.next = 9;
+                  _context35.prev = 6;
+                  _context35.next = 9;
                   return run(actionId);
                 case 9:
-                  result = _context34.sent;
+                  result = _context35.sent;
                   outcome = this.ready === false ? 'error' : 'ok';
-                  return _context34.abrupt("return", result);
+                  return _context35.abrupt("return", result);
                 case 12:
-                  _context34.prev = 12;
+                  _context35.prev = 12;
                   this.busy = false;
                   finish(outcome);
-                  return _context34.finish(12);
+                  return _context35.finish(12);
                 case 16:
                 case "end":
-                  return _context34.stop();
+                  return _context35.stop();
               }
-            }, _callee33, this, [[6,, 12, 16]]);
+            }, _callee34, this, [[6,, 12, 16]]);
           }));
-          function tracedAction(_x33, _x34) {
+          function tracedAction(_x35, _x36) {
             return _tracedAction.apply(this, arguments);
           }
           return tracedAction;
         }();
         _proto.act = /*#__PURE__*/function () {
-          var _act = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee34(action) {
-            var _this14 = this;
-            return _regeneratorRuntime().wrap(function _callee34$(_context35) {
-              while (1) switch (_context35.prev = _context35.next) {
+          var _act = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee35(action) {
+            var _this15 = this;
+            return _regeneratorRuntime().wrap(function _callee35$(_context36) {
+              while (1) switch (_context36.prev = _context36.next) {
                 case 0:
-                  return _context35.abrupt("return", this.tracedAction(action.type, function (actionId) {
-                    return _this14.executeAction(action, undefined, actionId);
+                  return _context36.abrupt("return", this.tracedAction(action.type, function (actionId) {
+                    return _this15.executeAction(action, undefined, actionId);
                   }));
                 case 1:
                 case "end":
-                  return _context35.stop();
+                  return _context36.stop();
               }
-            }, _callee34, this);
+            }, _callee35, this);
           }));
-          function act(_x35) {
+          function act(_x37) {
             return _act.apply(this, arguments);
           }
           return act;
@@ -76623,46 +77165,46 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           return sys.localStorage.getItem(this.storageKey()) ? undefined : operationKey();
         };
         _proto.dispatchFieldBatch = /*#__PURE__*/function () {
-          var _dispatchFieldBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee35(name, action, params, crop) {
+          var _dispatchFieldBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee36(name, action, params, crop) {
             var key, finish;
-            return _regeneratorRuntime().wrap(function _callee35$(_context36) {
-              while (1) switch (_context36.prev = _context36.next) {
+            return _regeneratorRuntime().wrap(function _callee36$(_context37) {
+              while (1) switch (_context37.prev = _context37.next) {
                 case 0:
                   key = this.newFieldIntentKey(), finish = key ? trackFarmAction(action, false, crop ? {
                     cropId: crop
                   } : {}, key) : null;
-                  _context36.prev = 1;
-                  _context36.next = 4;
+                  _context37.prev = 1;
+                  _context37.next = 4;
                   return this.dispatch(name, params, key);
                 case 4:
-                  return _context36.abrupt("return", _context36.sent);
+                  return _context37.abrupt("return", _context37.sent);
                 case 7:
-                  _context36.prev = 7;
-                  _context36.t0 = _context36["catch"](1);
-                  finish == null || finish(_context36.t0);
-                  throw _context36.t0;
+                  _context37.prev = 7;
+                  _context37.t0 = _context37["catch"](1);
+                  finish == null || finish(_context37.t0);
+                  throw _context37.t0;
                 case 11:
                 case "end":
-                  return _context36.stop();
+                  return _context37.stop();
               }
-            }, _callee35, this, [[1, 7]]);
+            }, _callee36, this, [[1, 7]]);
           }));
-          function dispatchFieldBatch(_x36, _x37, _x38, _x39) {
+          function dispatchFieldBatch(_x38, _x39, _x40, _x41) {
             return _dispatchFieldBatch.apply(this, arguments);
           }
           return dispatchFieldBatch;
         }();
         _proto.plantBatch = /*#__PURE__*/function () {
-          var _plantBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee36(plots, crop) {
+          var _plantBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee37(plots, crop) {
             var _this$crop;
             var snap, cropCode, plotSlotNos;
-            return _regeneratorRuntime().wrap(function _callee36$(_context37) {
-              while (1) switch (_context37.prev = _context37.next) {
+            return _regeneratorRuntime().wrap(function _callee37$(_context38) {
+              while (1) switch (_context38.prev = _context38.next) {
                 case 0:
                   snap = this.fieldBatchSnapshot('farm.plant.batch');
                   cropCode = (_this$crop = this.crop(crop)) == null ? void 0 : _this$crop.code;
                   if (cropCode) {
-                    _context37.next = 4;
+                    _context38.next = 4;
                     break;
                   }
                   throw Error('该作物暂未开放');
@@ -76672,33 +77214,33 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     if (!slot) throw Error('地块已变化，请刷新后重试');
                     return slot.slotNo;
                   });
-                  _context37.next = 7;
+                  _context38.next = 7;
                   return this.dispatchFieldBatch('farm.plant.batch', 'plant', {
                     plotSlotNos: plotSlotNos,
                     cropCode: cropCode
                   }, crop);
                 case 7:
-                  return _context37.abrupt("return", _context37.sent);
+                  return _context38.abrupt("return", _context38.sent);
                 case 8:
                 case "end":
-                  return _context37.stop();
+                  return _context38.stop();
               }
-            }, _callee36, this);
+            }, _callee37, this);
           }));
-          function plantBatch(_x40, _x41) {
+          function plantBatch(_x42, _x43) {
             return _plantBatch.apply(this, arguments);
           }
           return plantBatch;
         }();
         _proto.harvestBatch = /*#__PURE__*/function () {
-          var _harvestBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee37(targets) {
+          var _harvestBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee38(targets) {
             var snap, plantingIds;
-            return _regeneratorRuntime().wrap(function _callee37$(_context38) {
-              while (1) switch (_context38.prev = _context38.next) {
+            return _regeneratorRuntime().wrap(function _callee38$(_context39) {
+              while (1) switch (_context39.prev = _context39.next) {
                 case 0:
                   snap = this.fieldBatchSnapshot('farm.harvest.batch');
                   if (targets.length) {
-                    _context38.next = 3;
+                    _context39.next = 3;
                     break;
                   }
                   throw Error('暂时没有成熟作物');
@@ -76711,19 +77253,19 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     if (!planting) throw Error('收获目标已变化，请刷新后重试');
                     return planting.plantingId;
                   });
-                  _context38.next = 6;
+                  _context39.next = 6;
                   return this.dispatchFieldBatch('farm.harvest.batch', 'harvest', {
                     plantingIds: plantingIds
                   });
                 case 6:
-                  return _context38.abrupt("return", _context38.sent);
+                  return _context39.abrupt("return", _context39.sent);
                 case 7:
                 case "end":
-                  return _context38.stop();
+                  return _context39.stop();
               }
-            }, _callee37, this);
+            }, _callee38, this);
           }));
-          function harvestBatch(_x42) {
+          function harvestBatch(_x44) {
             return _harvestBatch.apply(this, arguments);
           }
           return harvestBatch;
@@ -76745,44 +77287,44 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           })) != null ? _this$snap$plots$find2 : -1;
         };
         _proto.waterBatch = /*#__PURE__*/function () {
-          var _waterBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee38(plantingIds) {
-            return _regeneratorRuntime().wrap(function _callee38$(_context39) {
-              while (1) switch (_context39.prev = _context39.next) {
+          var _waterBatch = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee39(plantingIds) {
+            return _regeneratorRuntime().wrap(function _callee39$(_context40) {
+              while (1) switch (_context40.prev = _context40.next) {
                 case 0:
                   this.fieldBatchSnapshot('farm.care.batch');
                   if (plantingIds.length) {
-                    _context39.next = 3;
+                    _context40.next = 3;
                     break;
                   }
                   throw Error('暂时没有需要浇水的作物');
                 case 3:
-                  _context39.next = 5;
+                  _context40.next = 5;
                   return this.dispatchFieldBatch('farm.care.batch', 'water', {
                     plantingIds: [].concat(plantingIds)
                   });
                 case 5:
-                  return _context39.abrupt("return", _context39.sent);
+                  return _context40.abrupt("return", _context40.sent);
                 case 6:
                 case "end":
-                  return _context39.stop();
+                  return _context40.stop();
               }
-            }, _callee38, this);
+            }, _callee39, this);
           }));
-          function waterBatch(_x43) {
+          function waterBatch(_x45) {
             return _waterBatch.apply(this, arguments);
           }
           return waterBatch;
         }() /** 旧异常施肥整批持锁，每块刷新后再提交下一块。 */;
         _proto.bulkFertilize = /*#__PURE__*/
         function () {
-          var _bulkFertilize = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee39(confirmed, allowed) {
-            var _this15 = this;
+          var _bulkFertilize = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee40(confirmed, allowed) {
+            var _this16 = this;
             var completed, startedActor, startedGeneration, _actor3, _generation4, targets, _loop2, _iterator, _step;
-            return _regeneratorRuntime().wrap(function _callee39$(_context41) {
-              while (1) switch (_context41.prev = _context41.next) {
+            return _regeneratorRuntime().wrap(function _callee40$(_context42) {
+              while (1) switch (_context42.prev = _context42.next) {
                 case 0:
                   if (!this.busy) {
-                    _context41.next = 2;
+                    _context42.next = 2;
                     break;
                   }
                   throw Error('上一笔操作处理中，请稍候');
@@ -76790,64 +77332,64 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   this.busy = true;
                   completed = 0;
                   startedActor = farmApi.actorId, startedGeneration = farmApi.generation;
-                  _context41.prev = 5;
-                  _context41.next = 8;
+                  _context42.prev = 5;
+                  _context42.next = 8;
                   return this.read();
                 case 8:
                   if (!(startedActor && (startedActor !== farmApi.actorId || startedGeneration !== farmApi.generation))) {
-                    _context41.next = 10;
+                    _context42.next = 10;
                     break;
                   }
                   throw Error('登录状态已变化，请重新连接');
                 case 10:
                   if (!(!this.ready || this.disposed)) {
-                    _context41.next = 12;
+                    _context42.next = 12;
                     break;
                   }
                   throw Error('尚未连接农场，请先刷新');
                 case 12:
                   _actor3 = farmApi.actorId, _generation4 = farmApi.generation;
                   if (!sys.localStorage.getItem(this.storageKey())) {
-                    _context41.next = 15;
+                    _context42.next = 15;
                     break;
                   }
                   throw Error('请先恢复上一笔操作');
                 case 15:
                   targets = this.state.plots.flatMap(function (p, i) {
-                    return _this15.bulkFertilizeEligible(i) && (!allowed || allowed.some(function (t) {
+                    return _this16.bulkFertilizeEligible(i) && (!allowed || allowed.some(function (t) {
                       return t.plot === i && t.plantedAt === p.plantedAt;
                     })) ? [{
                       plot: i,
-                      id: _this15.snap.plantings.find(function (p) {
-                        return p.plotSlotNo === _this15.snap.plots[i].slotNo;
+                      id: _this16.snap.plantings.find(function (p) {
+                        return p.plotSlotNo === _this16.snap.plots[i].slotNo;
                       }).plantingId
                     }] : [];
                   });
                   _loop2 = /*#__PURE__*/_regeneratorRuntime().mark(function _loop2() {
-                    var _this15$snap;
+                    var _this16$snap;
                     var target, current;
-                    return _regeneratorRuntime().wrap(function _loop2$(_context40) {
-                      while (1) switch (_context40.prev = _context40.next) {
+                    return _regeneratorRuntime().wrap(function _loop2$(_context41) {
+                      while (1) switch (_context41.prev = _context41.next) {
                         case 0:
                           target = _step.value;
-                          if (!(_this15.disposed || _actor3 !== farmApi.actorId || _generation4 !== farmApi.generation)) {
-                            _context40.next = 3;
+                          if (!(_this16.disposed || _actor3 !== farmApi.actorId || _generation4 !== farmApi.generation)) {
+                            _context41.next = 3;
                             break;
                           }
                           throw Error('登录状态已变化，请重新连接');
                         case 3:
-                          current = (_this15$snap = _this15.snap) == null ? void 0 : _this15$snap.plantings.find(function (p) {
+                          current = (_this16$snap = _this16.snap) == null ? void 0 : _this16$snap.plantings.find(function (p) {
                             var _plots$target$plot;
-                            return p.plotSlotNo === ((_plots$target$plot = _this15.snap.plots[target.plot]) == null ? void 0 : _plots$target$plot.slotNo);
+                            return p.plotSlotNo === ((_plots$target$plot = _this16.snap.plots[target.plot]) == null ? void 0 : _plots$target$plot.slotNo);
                           });
-                          if (!((current == null ? void 0 : current.plantingId) !== target.id || !_this15.bulkFertilizeEligible(target.plot))) {
-                            _context40.next = 6;
+                          if (!((current == null ? void 0 : current.plantingId) !== target.id || !_this16.bulkFertilizeEligible(target.plot))) {
+                            _context41.next = 6;
                             break;
                           }
-                          return _context40.abrupt("return", 1);
+                          return _context41.abrupt("return", 1);
                         case 6:
-                          _context40.next = 8;
-                          return _this15.executeAction({
+                          _context41.next = 8;
+                          return _this16.executeAction({
                             type: 'fertilize',
                             plot: target.plot
                           }, function () {
@@ -76855,50 +77397,50 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                           });
                         case 8:
                           confirmed(target.plot);
-                          if (_this15.ready) {
-                            _context40.next = 11;
+                          if (_this16.ready) {
+                            _context41.next = 11;
                             break;
                           }
                           throw Error('操作已成功，数据刷新失败；正在重新连接，请勿重复提交');
                         case 11:
                         case "end":
-                          return _context40.stop();
+                          return _context41.stop();
                       }
                     }, _loop2);
                   });
                   _iterator = _createForOfIteratorHelperLoose(targets);
                 case 18:
                   if ((_step = _iterator()).done) {
-                    _context41.next = 24;
+                    _context42.next = 24;
                     break;
                   }
-                  return _context41.delegateYield(_loop2(), "t0", 20);
+                  return _context42.delegateYield(_loop2(), "t0", 20);
                 case 20:
-                  if (!_context41.t0) {
-                    _context41.next = 22;
+                  if (!_context42.t0) {
+                    _context42.next = 22;
                     break;
                   }
-                  return _context41.abrupt("continue", 22);
+                  return _context42.abrupt("continue", 22);
                 case 22:
-                  _context41.next = 18;
+                  _context42.next = 18;
                   break;
                 case 24:
-                  return _context41.abrupt("return", completed);
+                  return _context42.abrupt("return", completed);
                 case 27:
-                  _context41.prev = 27;
-                  _context41.t1 = _context41["catch"](5);
-                  throw Error("\u5DF2\u5B8C\u6210 " + completed + " \u5757\uFF0C\u6279\u91CF\u64CD\u4F5C\u5DF2\u505C\u6B62\uFF1A" + _context41.t1.message);
+                  _context42.prev = 27;
+                  _context42.t1 = _context42["catch"](5);
+                  throw Error("\u5DF2\u5B8C\u6210 " + completed + " \u5757\uFF0C\u6279\u91CF\u64CD\u4F5C\u5DF2\u505C\u6B62\uFF1A" + _context42.t1.message);
                 case 30:
-                  _context41.prev = 30;
+                  _context42.prev = 30;
                   this.busy = false;
-                  return _context41.finish(30);
+                  return _context42.finish(30);
                 case 33:
                 case "end":
-                  return _context41.stop();
+                  return _context42.stop();
               }
-            }, _callee39, this, [[5, 27, 30, 33]]);
+            }, _callee40, this, [[5, 27, 30, 33]]);
           }));
-          function bulkFertilize(_x44, _x45) {
+          function bulkFertilize(_x46, _x47) {
             return _bulkFertilize.apply(this, arguments);
           }
           return bulkFertilize;
@@ -76910,10 +77452,10 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           });
         };
         _proto.executeAction = /*#__PURE__*/function () {
-          var _executeAction = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee40(action, accepted, actionId) {
+          var _executeAction = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee41(action, accepted, actionId) {
             var tracked, fieldAction, intentKey, finish, _snap$plots$action$pl, _actor4, _generation5, _connection4, snap, slot, plant, name, params, crop, _crop, offer, fertilizer, _crop2, _action$items, _action$items2, selectedOnly, proceeds;
-            return _regeneratorRuntime().wrap(function _callee40$(_context42) {
-              while (1) switch (_context42.prev = _context42.next) {
+            return _regeneratorRuntime().wrap(function _callee41$(_context43) {
+              while (1) switch (_context43.prev = _context43.next) {
                 case 0:
                   if (accepted === void 0) {
                     accepted = function accepted() {};
@@ -76933,30 +77475,30 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   } : {}, 'plot' in action ? {
                     plotId: String(action.plot)
                   } : {}), intentKey) : null;
-                  _context42.prev = 5;
+                  _context43.prev = 5;
                   if (!(this.careSyncError && ['plant', 'water', 'fertilize', 'pests', 'harvest'].includes(action.type))) {
-                    _context42.next = 8;
+                    _context43.next = 8;
                     break;
                   }
                   throw Error(this.careSyncError);
                 case 8:
                   _actor4 = farmApi.actorId, _generation5 = farmApi.generation;
                   if (!(this.connectionGeneration !== _generation5)) {
-                    _context42.next = 12;
+                    _context43.next = 12;
                     break;
                   }
-                  _context42.next = 12;
+                  _context43.next = 12;
                   return this.read(false, actionId);
                 case 12:
                   if (!(this.disposed || _actor4 !== farmApi.actorId || _generation5 !== farmApi.generation)) {
-                    _context42.next = 14;
+                    _context43.next = 14;
                     break;
                   }
                   throw Error('登录状态已变化，请重新连接');
                 case 14:
                   _connection4 = this.connection;
                   if (!(this.disposed || !this.ready || !_connection4 || _connection4.closed || this.account !== farmApi.actorId || !this.snap)) {
-                    _context42.next = 17;
+                    _context43.next = 17;
                     break;
                   }
                   throw Error('尚未连接农场，请先刷新');
@@ -76966,12 +77508,12 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     return p.plotSlotNo === slot;
                   });
                   if (!(action.type === 'plant')) {
-                    _context42.next = 27;
+                    _context43.next = 27;
                     break;
                   }
                   crop = this.crop(action.crop);
                   if (crop) {
-                    _context42.next = 23;
+                    _context43.next = 23;
                     break;
                   }
                   throw Error('该作物暂未开放');
@@ -76981,16 +77523,16 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     plotSlotNo: slot,
                     cropCode: crop.code
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 27:
                   if (!(action.type === 'buy')) {
-                    _context42.next = 35;
+                    _context43.next = 35;
                     break;
                   }
                   _crop = this.crop(action.crop);
                   if (!(!_crop || _crop.seedPrice === undefined)) {
-                    _context42.next = 31;
+                    _context43.next = 31;
                     break;
                   }
                   throw Error('该种子当前不可购买');
@@ -77000,22 +77542,22 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     itemCode: _crop.seedItemCode,
                     quantity: String(action.quantity || 1)
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 35:
                   if (!(action.type === 'buyFertilizer')) {
-                    _context42.next = 45;
+                    _context43.next = 45;
                     break;
                   }
                   offer = this.fertilizerOffer();
                   if (offer) {
-                    _context42.next = 39;
+                    _context43.next = 39;
                     break;
                   }
                   throw Error('肥料当前不可购买');
                 case 39:
                   if (!(!Number.isInteger(action.quantity) || action.quantity < 1 || action.quantity > 99)) {
-                    _context42.next = 41;
+                    _context43.next = 41;
                     break;
                   }
                   throw Error('请选择1至99包肥料');
@@ -77025,15 +77567,15 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     itemCode: offer.itemCode,
                     quantity: String(action.quantity)
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 45:
                   if (!(action.type === 'harvest')) {
-                    _context42.next = 52;
+                    _context43.next = 52;
                     break;
                   }
                   if (plant) {
-                    _context42.next = 48;
+                    _context43.next = 48;
                     break;
                   }
                   throw Error('该地块暂无作物');
@@ -77042,48 +77584,48 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   params = {
                     plantingId: plant.plantingId
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 52:
                   if (!(action.type === 'water' || action.type === 'fertilize' || action.type === 'pests')) {
-                    _context42.next = 74;
+                    _context43.next = 74;
                     break;
                   }
                   if (plant) {
-                    _context42.next = 55;
+                    _context43.next = 55;
                     break;
                   }
                   throw Error('该地块暂无作物');
                 case 55:
                   if (!(action.type === 'water')) {
-                    _context42.next = 60;
+                    _context43.next = 60;
                     break;
                   }
                   if (this.canWater(action.plot)) {
-                    _context42.next = 58;
+                    _context43.next = 58;
                     break;
                   }
                   throw Error(plant.fertilizer ? '这块地当前无需浇水' : '这一茬已经浇过水啦');
                 case 58:
-                  _context42.next = 70;
+                  _context43.next = 70;
                   break;
                 case 60:
                   if (!(action.type === 'fertilize' && plant.fertilizer)) {
-                    _context42.next = 66;
+                    _context43.next = 66;
                     break;
                   }
                   fertilizer = this.fertilizerState(action.plot);
                   if (fertilizer != null && fertilizer.eligible) {
-                    _context42.next = 64;
+                    _context43.next = 64;
                     break;
                   }
                   throw Error((fertilizer == null ? void 0 : fertilizer.reason) || '施肥状态待同步');
                 case 64:
-                  _context42.next = 70;
+                  _context43.next = 70;
                   break;
                 case 66:
                   if (!(action.type === 'fertilize' && this.now() >= Date.parse(plant.matureAt))) {
-                    _context42.next = 68;
+                    _context43.next = 68;
                     break;
                   }
                   throw Error('施肥期已结束');
@@ -77091,7 +77633,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   if (this.careHints(action.plot).some(function (h) {
                     return h.action === CARE_ACTIONS[action.type];
                   })) {
-                    _context42.next = 70;
+                    _context43.next = 70;
                     break;
                   }
                   throw Error('照料方式尚未确认或状态已变化，请刷新后重试');
@@ -77101,16 +77643,16 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     plantingId: plant.plantingId,
                     action: CARE_ACTIONS[action.type]
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 74:
                   if (!(action.type === 'sell')) {
-                    _context42.next = 82;
+                    _context43.next = 82;
                     break;
                   }
                   _crop2 = this.crop(action.crop);
                   if (_crop2) {
-                    _context42.next = 78;
+                    _context43.next = 78;
                     break;
                   }
                   throw Error('作物不存在');
@@ -77120,43 +77662,43 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     itemCode: _crop2.harvestItemCode,
                     quantity: String(this.quantity(_crop2.harvestItemCode))
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 82:
                   if (!(action.type === 'sellAll')) {
-                    _context42.next = 103;
+                    _context43.next = 103;
                     break;
                   }
                   if ((_action$items = action.items) != null && _action$items.length) {
-                    _context42.next = 85;
+                    _context43.next = 85;
                     break;
                   }
                   throw Error('请勾选要出售的收成');
                 case 85:
                   selectedOnly = action.items.length !== this.batchSaleQuote().length;
-                  _context42.next = 88;
+                  _context43.next = 88;
                   return this.batchSaleAvailable(selectedOnly);
                 case 88:
-                  if (_context42.sent) {
-                    _context42.next = 90;
+                  if (_context43.sent) {
+                    _context43.next = 90;
                     break;
                   }
                   throw Error('当前服务器尚未开放所选品种批量出售');
                 case 90:
                   if (!(this.disposed || _actor4 !== farmApi.actorId || _generation5 !== farmApi.generation)) {
-                    _context42.next = 92;
+                    _context43.next = 92;
                     break;
                   }
                   throw Error('登录状态已变化，请重新连接');
                 case 92:
                   if (!(!((_action$items2 = action.items) != null && _action$items2.length) || !matchSelectedSaleQuote(action.items, this.batchSaleQuote()))) {
-                    _context42.next = 94;
+                    _context43.next = 94;
                     break;
                   }
                   throw Error('库存或报价已更新，请重新确认');
                 case 94:
                   if (!(action.items.length > this.batchSaleLimit)) {
-                    _context42.next = 96;
+                    _context43.next = 96;
                     break;
                   }
                   throw Error('品种超过一键出售上限，请先出售所选收成');
@@ -77165,7 +77707,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     return total + BigInt(line.expectedAmount);
                   }, 0n);
                   if (!(BigInt(this.coinBalance) + proceeds > BigInt(Number.MAX_SAFE_INTEGER))) {
-                    _context42.next = 99;
+                    _context43.next = 99;
                     break;
                   }
                   throw Error('成交后的余额超出当前游戏可显示的范围，请先使用一些金币');
@@ -77177,15 +77719,15 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   } : {
                     items: action.items
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 103:
                   if (!(action.type === 'signin')) {
-                    _context42.next = 110;
+                    _context43.next = 110;
                     break;
                   }
                   if (action.businessDate) {
-                    _context42.next = 106;
+                    _context43.next = 106;
                     break;
                   }
                   throw Error('请先查看当日签到奖励');
@@ -77194,53 +77736,53 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   params = {
                     businessDate: action.businessDate
                   };
-                  _context42.next = 111;
+                  _context43.next = 111;
                   break;
                 case 110:
                   throw Error('请从对应功能入口操作');
                 case 111:
-                  _context42.next = 113;
+                  _context43.next = 113;
                   return this.intentConnection(name, params, accepted, intentKey, actionId);
                 case 113:
-                  return _context42.abrupt("return", _context42.sent);
+                  return _context43.abrupt("return", _context43.sent);
                 case 116:
-                  _context42.prev = 116;
-                  _context42.t0 = _context42["catch"](5);
-                  finish == null || finish(_context42.t0);
-                  throw _context42.t0;
+                  _context43.prev = 116;
+                  _context43.t0 = _context43["catch"](5);
+                  finish == null || finish(_context43.t0);
+                  throw _context43.t0;
                 case 120:
                 case "end":
-                  return _context42.stop();
+                  return _context43.stop();
               }
-            }, _callee40, this, [[5, 116]]);
+            }, _callee41, this, [[5, 116]]);
           }));
-          function executeAction(_x46, _x47, _x48) {
+          function executeAction(_x48, _x49, _x50) {
             return _executeAction.apply(this, arguments);
           }
           return executeAction;
         }();
         _proto.submit = /*#__PURE__*/function () {
-          var _submit = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee41(connection, intent, accepted, actionId) {
-            var _this16 = this;
+          var _submit = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee42(connection, intent, accepted, actionId) {
+            var _this17 = this;
             var actor, generation, storageKey, sameIdentity, current, replayingBatch, snap, frame, unavailableReplay, expected, received, key, ids, id, data, watered, visualAction, _iterator2, _step2, row, breakdown, planting, matched, _this$lots$_key, _key, lots, _iterator3, _step3, entry;
-            return _regeneratorRuntime().wrap(function _callee41$(_context43) {
-              while (1) switch (_context43.prev = _context43.next) {
+            return _regeneratorRuntime().wrap(function _callee42$(_context44) {
+              while (1) switch (_context44.prev = _context44.next) {
                 case 0:
                   if (accepted === void 0) {
                     accepted = function accepted() {};
                   }
                   actor = farmApi.actorId, generation = farmApi.generation, storageKey = this.storageKey();
                   sameIdentity = function sameIdentity() {
-                    return !_this16.disposed && actor === farmApi.actorId && generation === farmApi.generation;
+                    return !_this17.disposed && actor === farmApi.actorId && generation === farmApi.generation;
                   };
                   current = function current() {
-                    return sameIdentity() && connection === _this16.connection;
+                    return sameIdentity() && connection === _this17.connection;
                   }; // AC01:会话协议准入(已准入不重查协议);未准入且有待同意文档时由页面准入流程接管。
-                  _context43.next = 6;
+                  _context44.next = 6;
                   return ensureSessionAdmission();
                 case 6:
-                  if (_context43.sent) {
-                    _context43.next = 9;
+                  if (_context44.sent) {
+                    _context44.next = 9;
                     break;
                   }
                   telemetry.clientError({
@@ -77249,7 +77791,7 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   throw Error('请先阅读并同意用户协议后再继续操作');
                 case 9:
                   if (current()) {
-                    _context43.next = 11;
+                    _context44.next = 11;
                     break;
                   }
                   throw Error('登录状态已变化，请重新连接');
@@ -77258,27 +77800,27 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   sys.localStorage.setItem(storageKey, JSON.stringify(intent));
                   snap = this.snap;
                   if (snap) {
-                    _context43.next = 16;
+                    _context44.next = 16;
                     break;
                   }
                   throw Error('尚未连接农场，请先刷新');
                 case 16:
-                  _context43.next = 18;
+                  _context44.next = 18;
                   return su(connection, intent.name, {
                     idempotencyKey: intent.key,
                     expectedRevision: snap.farm.revision,
                     params: intent.params
                   }, actionId);
                 case 18:
-                  frame = _context43.sent;
+                  frame = _context44.sent;
                   if (current()) {
-                    _context43.next = 21;
+                    _context44.next = 21;
                     break;
                   }
                   throw Error('登录状态已变化，请恢复原账号操作');
                 case 21:
                   if (frame.ok) {
-                    _context43.next = 34;
+                    _context44.next = 34;
                     break;
                   }
                   // 遥测(#968):服务端具名拒绝是真实客户端异常事实(契约条件校验下 client_error 不携带类别键)。
@@ -77289,15 +77831,15 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   // 批量出售先查永久回执再锁内核价。服务端显式返回版本冲突意味着本篮未成交。
                   unavailableReplay = replayingBatch && frame.error.code === 'INVALID_REQUEST';
                   if (!unavailableReplay && (isDeterministicCommandCode(frame.error.code) || intent.name === 'inventory.sell.batch' && frame.error.code === 'VERSION_CONFLICT')) sys.localStorage.removeItem(storageKey);
-                  _context43.prev = 25;
-                  _context43.next = 28;
+                  _context44.prev = 25;
+                  _context44.next = 28;
                   return this.read(false, actionId);
                 case 28:
-                  _context43.next = 33;
+                  _context44.next = 33;
                   break;
                 case 30:
-                  _context43.prev = 30;
-                  _context43.t0 = _context43["catch"](25);
+                  _context44.prev = 30;
+                  _context44.t0 = _context44["catch"](25);
                   this.refreshRequested = true;
                 case 33:
                   throw Object.assign(Error(frame.error.message), {
@@ -77305,22 +77847,22 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                   });
                 case 34:
                   if (!(intent.name === 'inventory.sell.batch')) {
-                    _context43.next = 39;
+                    _context44.next = 39;
                     break;
                   }
                   expected = intent.params.items;
                   received = frame.data.items;
-                  if (!(!expected || !Array.isArray(received) || !sameSaleQuote(expected, received.map(function (_ref4) {
-                    var itemCode = _ref4.itemCode,
-                      quantity = _ref4.quantity,
-                      amount = _ref4.amount;
+                  if (!(!expected || !Array.isArray(received) || !sameSaleQuote(expected, received.map(function (_ref5) {
+                    var itemCode = _ref5.itemCode,
+                      quantity = _ref5.quantity,
+                      amount = _ref5.amount;
                     return {
                       itemCode: itemCode,
                       quantity: quantity,
                       expectedAmount: amount
                     };
                   })))) {
-                    _context43.next = 39;
+                    _context44.next = 39;
                     break;
                   }
                   throw Error('成交回执与确认明细不一致，请恢复原请求');
@@ -77362,26 +77904,26 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                       if (row.status === 'harvested') this.showConfirmedCropAction(snap, row.harvest.plantingId, 'harvest', row.harvest);
                     }
                   }
-                  _context43.prev = 49;
-                  _context43.next = 52;
+                  _context44.prev = 49;
+                  _context44.next = 52;
                   return this.read(true, actionId);
                 case 52:
-                  _context43.next = 60;
+                  _context44.next = 60;
                   break;
                 case 54:
-                  _context43.prev = 54;
-                  _context43.t1 = _context43["catch"](49);
+                  _context44.prev = 54;
+                  _context44.t1 = _context44["catch"](49);
                   if (sameIdentity()) {
-                    _context43.next = 58;
+                    _context44.next = 58;
                     break;
                   }
                   throw Error('操作已成功，但登录状态已变化；请重新连接当前账号');
                 case 58:
                   this.confirmedFarmSyncFailed();
-                  return _context43.abrupt("return", data);
+                  return _context44.abrupt("return", data);
                 case 60:
                   if (sameIdentity()) {
-                    _context43.next = 62;
+                    _context44.next = 62;
                     break;
                   }
                   throw Error('操作已成功，但登录状态已变化；请重新连接当前账号');
@@ -77407,28 +77949,28 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     }
                   }
                   if (!(intent.name === 'farm.harvest')) {
-                    _context43.next = 69;
+                    _context44.next = 69;
                     break;
                   }
-                  _context43.next = 66;
+                  _context44.next = 66;
                   return this.recoverHarvestDisplays();
                 case 66:
                   this.refreshAtlasBadge();
-                  _context43.next = 70;
+                  _context44.next = 70;
                   break;
                 case 69:
                   if (intent.name === 'farm.harvest.batch') this.refreshAtlasBadge();else if (['inventory.sell', 'inventory.sell.batch', 'farm.plant', 'farm.plant.batch', 'farm.care', 'farm.care.batch', 'friend.care', 'friend.care.batch', 'checkin.claim'].includes(intent.name)) {
                     void this.readFarmAchievements()["catch"](function () {});
                   }
                 case 70:
-                  return _context43.abrupt("return", data);
+                  return _context44.abrupt("return", data);
                 case 71:
                 case "end":
-                  return _context43.stop();
+                  return _context44.stop();
               }
-            }, _callee41, this, [[25, 30], [49, 54]]);
+            }, _callee42, this, [[25, 30], [49, 54]]);
           }));
-          function submit(_x49, _x50, _x51, _x52) {
+          function submit(_x51, _x52, _x53, _x54) {
             return _submit.apply(this, arguments);
           }
           return submit;
@@ -77479,9 +78021,9 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
         };
         _proto.collectionFeedbackView = function collectionFeedbackView(feedback) {
           return {
-            items: Array.from(feedback.seedCounts, function (_ref5) {
-              var itemCode = _ref5[0],
-                count = _ref5[1];
+            items: Array.from(feedback.seedCounts, function (_ref6) {
+              var itemCode = _ref6[0],
+                count = _ref6[1];
               return {
                 itemCode: itemCode,
                 quantity: String(count)
@@ -77497,91 +78039,91 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           if (receipt.discoveredCropCode) feedback.discoveries.add('图鉴点亮：' + (this.cropName(receipt.discoveredCropCode) || receipt.discoveredCropCode));
         };
         _proto.recoverHarvestDisplays = /*#__PURE__*/function () {
-          var _recoverHarvestDisplays = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee42() {
-            var _this17 = this;
+          var _recoverHarvestDisplays = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee43() {
+            var _this18 = this;
             var actor, generation, key, ids, _loop3, _ret, _iterator5, _step5;
-            return _regeneratorRuntime().wrap(function _callee42$(_context45) {
-              while (1) switch (_context45.prev = _context45.next) {
+            return _regeneratorRuntime().wrap(function _callee43$(_context46) {
+              while (1) switch (_context46.prev = _context46.next) {
                 case 0:
                   actor = farmApi.actorId, generation = farmApi.generation, key = 'farm.collection.harvests.' + API_BASE + '.' + actor, ids = JSON.parse(sys.localStorage.getItem(key) || '[]');
                   _loop3 = /*#__PURE__*/_regeneratorRuntime().mark(function _loop3() {
                     var id, extra, remaining, scope;
-                    return _regeneratorRuntime().wrap(function _loop3$(_context44) {
-                      while (1) switch (_context44.prev = _context44.next) {
+                    return _regeneratorRuntime().wrap(function _loop3$(_context45) {
+                      while (1) switch (_context45.prev = _context45.next) {
                         case 0:
                           id = _step5.value;
-                          _context44.prev = 1;
-                          _context44.next = 4;
+                          _context45.prev = 1;
+                          _context45.next = 4;
                           return farmApi.harvestCollection(id);
                         case 4:
-                          extra = _context44.sent;
-                          if (!(_this17.disposed || actor !== farmApi.actorId || generation !== farmApi.generation)) {
-                            _context44.next = 7;
+                          extra = _context45.sent;
+                          if (!(_this18.disposed || actor !== farmApi.actorId || generation !== farmApi.generation)) {
+                            _context45.next = 7;
                             break;
                           }
-                          return _context44.abrupt("return", {
+                          return _context45.abrupt("return", {
                             v: void 0
                           });
                         case 7:
                           remaining = JSON.parse(sys.localStorage.getItem(key) || '[]');
                           if (remaining.includes(id)) {
-                            _context44.next = 10;
+                            _context45.next = 10;
                             break;
                           }
-                          return _context44.abrupt("return", 0);
+                          return _context45.abrupt("return", 0);
                         case 10:
                           sys.localStorage.setItem(key, JSON.stringify(remaining.filter(function (value) {
                             return value !== id;
                           })));
                           scope = actor + ':' + generation;
-                          if (_this17.collectionFeedback.scope !== scope) _this17.collectionFeedback = {
+                          if (_this18.collectionFeedback.scope !== scope) _this18.collectionFeedback = {
                             scope: scope,
                             seedCounts: new Map(),
                             discoveries: new Set()
                           };
-                          _this17.addHarvestCollection(_this17.collectionFeedback, extra);
-                          _context44.next = 19;
+                          _this18.addHarvestCollection(_this18.collectionFeedback, extra);
+                          _context45.next = 19;
                           break;
                         case 16:
-                          _context44.prev = 16;
-                          _context44.t0 = _context44["catch"](1);
-                          return _context44.abrupt("return", {
+                          _context45.prev = 16;
+                          _context45.t0 = _context45["catch"](1);
+                          return _context45.abrupt("return", {
                             v: void 0
                           });
                         case 19:
                         case "end":
-                          return _context44.stop();
+                          return _context45.stop();
                       }
                     }, _loop3, null, [[1, 16]]);
                   });
                   _iterator5 = _createForOfIteratorHelperLoose(ids);
                 case 3:
                   if ((_step5 = _iterator5()).done) {
-                    _context45.next = 12;
+                    _context46.next = 12;
                     break;
                   }
-                  return _context45.delegateYield(_loop3(), "t0", 5);
+                  return _context46.delegateYield(_loop3(), "t0", 5);
                 case 5:
-                  _ret = _context45.t0;
+                  _ret = _context46.t0;
                   if (!(_ret === 0)) {
-                    _context45.next = 8;
+                    _context46.next = 8;
                     break;
                   }
-                  return _context45.abrupt("continue", 10);
+                  return _context46.abrupt("continue", 10);
                 case 8:
                   if (!_ret) {
-                    _context45.next = 10;
+                    _context46.next = 10;
                     break;
                   }
-                  return _context45.abrupt("return", _ret.v);
+                  return _context46.abrupt("return", _ret.v);
                 case 10:
-                  _context45.next = 3;
+                  _context46.next = 3;
                   break;
                 case 12:
                 case "end":
-                  return _context45.stop();
+                  return _context46.stop();
               }
-            }, _callee42);
+            }, _callee43);
           }));
           function recoverHarvestDisplays() {
             return _recoverHarvestDisplays.apply(this, arguments);
@@ -77589,105 +78131,105 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           return recoverHarvestDisplays;
         }();
         _proto.recover = /*#__PURE__*/function () {
-          var _recover = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee43(confirmed, friendId) {
-            var _this18 = this;
+          var _recover = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee44(confirmed, friendId) {
+            var _this19 = this;
             var actor, generation, storageKey, current, raw, _intent3, friendBatch, _connection5, _receipt4;
-            return _regeneratorRuntime().wrap(function _callee43$(_context46) {
-              while (1) switch (_context46.prev = _context46.next) {
+            return _regeneratorRuntime().wrap(function _callee44$(_context47) {
+              while (1) switch (_context47.prev = _context47.next) {
                 case 0:
                   if (!this.busy) {
-                    _context46.next = 2;
+                    _context47.next = 2;
                     break;
                   }
-                  return _context46.abrupt("return", false);
+                  return _context47.abrupt("return", false);
                 case 2:
                   actor = farmApi.actorId, generation = farmApi.generation, storageKey = this.storageKey();
                   current = function current() {
-                    return !_this18.disposed && actor === farmApi.actorId && generation === farmApi.generation;
+                    return !_this19.disposed && actor === farmApi.actorId && generation === farmApi.generation;
                   };
                   this.busy = true;
-                  _context46.prev = 5;
+                  _context47.prev = 5;
                   raw = sys.localStorage.getItem(storageKey), _intent3 = raw ? JSON.parse(raw) : null;
                   if (!(friendId !== undefined && _intent3 && _intent3.params.friendId !== friendId)) {
-                    _context46.next = 9;
+                    _context47.next = 9;
                     break;
                   }
                   throw Error('请返回发起操作的农场查看结果');
                 case 9:
                   friendBatch = (_intent3 == null ? void 0 : _intent3.name) === 'friend.care.batch' || (_intent3 == null ? void 0 : _intent3.name) === 'friend.steal.batch';
                   if (!(!friendBatch || !this.ready || !this.connection || this.connection.closed || this.account !== actor || this.connectionGeneration !== generation)) {
-                    _context46.next = 13;
+                    _context47.next = 13;
                     break;
                   }
-                  _context46.next = 13;
+                  _context47.next = 13;
                   return this.read();
                 case 13:
                   if (!(!current() || sys.localStorage.getItem(storageKey) !== raw)) {
-                    _context46.next = 15;
+                    _context47.next = 15;
                     break;
                   }
-                  return _context46.abrupt("return", false);
+                  return _context47.abrupt("return", false);
                 case 15:
                   _connection5 = this.connection;
                   if (_connection5) {
-                    _context46.next = 18;
+                    _context47.next = 18;
                     break;
                   }
                   throw Error('尚未连接农场，请先刷新');
                 case 18:
                   if (!_intent3) {
-                    _context46.next = 34;
+                    _context47.next = 34;
                     break;
                   }
-                  _context46.t0 = _intent3.name === 'inventory.sell.batch';
-                  if (!_context46.t0) {
-                    _context46.next = 24;
+                  _context47.t0 = _intent3.name === 'inventory.sell.batch';
+                  if (!_context47.t0) {
+                    _context47.next = 24;
                     break;
                   }
-                  _context46.next = 23;
+                  _context47.next = 23;
                   return this.batchSaleAvailable();
                 case 23:
-                  _context46.t0 = !_context46.sent;
+                  _context47.t0 = !_context47.sent;
                 case 24:
-                  if (!_context46.t0) {
-                    _context46.next = 26;
+                  if (!_context47.t0) {
+                    _context47.next = 26;
                     break;
                   }
                   throw Error('当前服务器暂不支持恢复整仓出售，请稍后再试');
                 case 26:
-                  _context46.next = 28;
+                  _context47.next = 28;
                   return this.submit(_connection5, _intent3);
                 case 28:
-                  _receipt4 = _context46.sent;
+                  _receipt4 = _context47.sent;
                   if (current()) {
-                    _context46.next = 31;
+                    _context47.next = 31;
                     break;
                   }
-                  return _context46.abrupt("return", false);
+                  return _context47.abrupt("return", false);
                 case 31:
                   confirmed == null || confirmed(_intent3, _receipt4);
-                  _context46.next = 35;
+                  _context47.next = 35;
                   break;
                 case 34:
                   this.notify('数据已同步');
                 case 35:
-                  return _context46.abrupt("return", true);
+                  return _context47.abrupt("return", true);
                 case 38:
-                  _context46.prev = 38;
-                  _context46.t1 = _context46["catch"](5);
-                  if (current()) this.notify(_context46.t1.message);
-                  return _context46.abrupt("return", false);
+                  _context47.prev = 38;
+                  _context47.t1 = _context47["catch"](5);
+                  if (current()) this.notify(_context47.t1.message);
+                  return _context47.abrupt("return", false);
                 case 42:
-                  _context46.prev = 42;
+                  _context47.prev = 42;
                   this.busy = false;
-                  return _context46.finish(42);
+                  return _context47.finish(42);
                 case 45:
                 case "end":
-                  return _context46.stop();
+                  return _context47.stop();
               }
-            }, _callee43, this, [[5, 38, 42, 45]]);
+            }, _callee44, this, [[5, 38, 42, 45]]);
           }));
-          function recover(_x53, _x54) {
+          function recover(_x55, _x56) {
             return _recover.apply(this, arguments);
           }
           return recover;
@@ -77701,32 +78243,32 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
           this.notify('操作已成功，数据刷新失败；正在重新连接，请勿重复提交');
         };
         _proto.scheduleReconnect = function scheduleReconnect() {
-          var _this19 = this;
+          var _this20 = this;
           if (this.disposed || this.reconnectTimer) return;
           var connected = !!this.connection && !this.connection.closed,
             actor = connected ? this.account : farmApi.actorId,
             generation = connected ? this.connectionGeneration : farmApi.generation;
           this.reconnectTimer = setTimeout(function () {
-            _this19.reconnectTimer = null;
-            if (_this19.disposed || actor !== farmApi.actorId || generation !== farmApi.generation) return;
-            if (_this19.busy) {
-              _this19.scheduleReconnect();
+            _this20.reconnectTimer = null;
+            if (_this20.disposed || actor !== farmApi.actorId || generation !== farmApi.generation) return;
+            if (_this20.busy) {
+              _this20.scheduleReconnect();
               return;
             }
-            _this19.busy = true;
-            void _this19.read()["catch"](function () {
-              _this19.ready = false;
+            _this20.busy = true;
+            void _this20.read()["catch"](function () {
+              _this20.ready = false;
             })["finally"](function () {
-              _this19.busy = false;
-              if (!_this19.disposed && (!_this19.ready || !_this19.connection || _this19.connection.closed)) _this19.scheduleReconnect();
+              _this20.busy = false;
+              if (!_this20.disposed && (!_this20.ready || !_this20.connection || _this20.connection.closed)) _this20.scheduleReconnect();
             });
           }, Math.min(30000, 1000 * Math.pow(2, Math.min(this.reconnectAttempt++, 5))));
         };
         _proto.destroy = /*#__PURE__*/function () {
-          var _destroy = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee44() {
+          var _destroy = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee45() {
             var _this$connection;
-            return _regeneratorRuntime().wrap(function _callee44$(_context47) {
-              while (1) switch (_context47.prev = _context47.next) {
+            return _regeneratorRuntime().wrap(function _callee45$(_context48) {
+              while (1) switch (_context48.prev = _context48.next) {
                 case 0:
                   this.disposed = true;
                   if (this.reconnectTimer) {
@@ -77734,13 +78276,13 @@ System.register("chunks:///_virtual/ServerCoinSession.ts", ['./rollupPluginModLo
                     this.reconnectTimer = null;
                   }
                   this.stopRealFarm();
-                  _context47.next = 5;
+                  _context48.next = 5;
                   return (_this$connection = this.connection) == null ? void 0 : _this$connection.close();
                 case 5:
                 case "end":
-                  return _context47.stop();
+                  return _context48.stop();
               }
-            }, _callee44, this);
+            }, _callee45, this);
           }));
           function destroy() {
             return _destroy.apply(this, arguments);
@@ -79159,10 +79701,10 @@ System.register("chunks:///_virtual/ServerFarmView.ts", ['./rollupPluginModLoBab
           }
           return label(parent, 'Text', text, x, y, w, h, size, this.walletOnly ? C.ink : '#62452c');
         };
-        _proto.button = function button(parent, text, x, y, w, fn) {
+        _proto.button = function button(parent, text, x, y, w, fn, target) {
           var _this$host$registerRe, _this$host11;
           var hit = goldButton(parent, 'Action', text, x, y, w, this.walletOnly ? 66 : GARDEN_SHEET.buttonHeight, fn, /^(返回|稍后|暂不|取消|了解|切换)/.test(text) ? '#f7e8c9' : '#edbc62');
-          (_this$host$registerRe = (_this$host11 = this.host).registerReplayControl) == null || _this$host$registerRe.call(_this$host11, hit, text);
+          (_this$host$registerRe = (_this$host11 = this.host).registerReplayControl) == null || _this$host$registerRe.call(_this$host11, hit, text, target);
           return hit;
         }
         /** Secondary navigation belongs in the header, separate from closing the sheet. */;
@@ -79226,7 +79768,7 @@ System.register("chunks:///_virtual/ServerFarmView.ts", ['./rollupPluginModLoBab
             x = 0;
           }
           var status = miniprogramJumpStatus();
-          if (status.ready) this.button(parent, text, x, y, w, fn);else {
+          if (status.ready) this.button(parent, text, x, y, w, fn, 'miniprogram');else {
             var slot = panel(parent, 'UnavailableMiniAction', x, y, w, 64, '#ebd6af', 18, '#c9ad7e');
             var action = text.replace(/^(?:前往|去)小程序/, '').replace(/\s*·\s*打开小程序$/, '');
             label(slot, 'Action', action, 0, 12, w - 16, 31, 22, '#695437', true);
@@ -81802,7 +82344,7 @@ System.register("chunks:///_virtual/ServerFarmView.ts", ['./rollupPluginModLoBab
             gameIcon(tile, icon, 0, 23, 55);
             label(tile, 'Text', title, 0, -38, 162, 38, 23, C.ink, true);
             tile.on(Node.EventType.TOUCH_END, run);
-            _this40.host.registerReplayControl == null || _this40.host.registerReplayControl(tile, title);
+            _this40.host.registerReplayControl == null || _this40.host.registerReplayControl(tile, title, title === '购买菜地' ? undefined : 'miniprogram');
           });
         };
         _proto.jumpService = /*#__PURE__*/function () {
@@ -85062,7 +85604,7 @@ System.register("chunks:///_virtual/ServerFarmView.ts", ['./rollupPluginModLoBab
                           return _context48.stop();
                       }
                     }, _callee46);
-                  })));
+                  })), 'miniprogram');
                   return _context49.abrupt("return");
                 case 21:
                   _pending = sys.localStorage.getItem(scope);
@@ -87903,7 +88445,7 @@ System.register("chunks:///_virtual/ShareLaunch.ts", ['cc'], function (exports) 
               kind: 'invalid'
             };
           }
-          if (active) callback(launch, query, foreground);
+          if (active) callback(launch, query, foreground, options);
         };
         var listener = function listener(options) {
           foregroundSeen = true;

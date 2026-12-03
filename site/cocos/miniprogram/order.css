@@ -36,7 +36,6 @@ wx-page{background:var(--farm-page);color:var(--farm-ink);font-size:3.733333vw;l
 .unavailable-service { margin-top: 0; }
 .unavailable-service .title { margin-bottom: 1.866667vw; font-size: 4.8vw; }
 
-
 .order-detail .card:first-child { margin-top: 0; }
 .summary-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 2.133333vw; padding-bottom: 2.666667vw; border-bottom: 0.133333vw solid var(--farm-divider); }
 .summary-heading .heading { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; font-size: 5.866667vw; }

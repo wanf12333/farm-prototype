@@ -35,7 +35,40 @@ wx-page{background:var(--farm-page);color:var(--farm-ink);font-size:3.733333vw;l
 
 .unavailable-service { margin-top: 0; }
 .unavailable-service .title { margin-bottom: 1.866667vw; font-size: 4.8vw; }
-
+.order-shortcuts {
+  display: flex;
+  align-items: center;
+  padding: 1.866667vw 0;
+  background: var(--farm-surface);
+  border: 0.266667vw solid var(--farm-divider);
+  border-radius: 4.266667vw;
+}
+.order-shortcut {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 1.066667vw;
+  min-width: 0;
+  min-height: 10.666667vw;
+  padding: 1.066667vw;
+  border-radius: 0;
+  background: transparent;
+  color: var(--farm-ink);
+  white-space: nowrap;
+  font-size: 3.6vw;
+  font-weight: 600;
+}
+.order-shortcut + .order-shortcut { border-left: 0.133333vw solid var(--farm-divider); }
+.order-shortcut img { width: 4.533333vw; height: 4.533333vw; flex-shrink: 0; }
+.order-shortcut-arrow { color: var(--farm-muted); }
+.order-shortcuts-with-gifts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.order-shortcuts-with-gifts .order-shortcut { box-sizing: border-box; }
+.order-shortcuts-with-gifts .order-shortcut:nth-child(odd) { border-left: 0; }
+.order-shortcuts-with-gifts .order-shortcut:nth-child(n+3) { border-top: 0.133333vw solid var(--farm-divider); }
 .loading-caption{color:#5f6f5a;font-size:3.2vw;margin-top:3.2vw}
 .skeleton-title{width:46%;height:4.8vw}
 .skeleton-tag{width:14.933333vw;height:5.333333vw;border-radius:4vw}
@@ -59,6 +92,7 @@ wx-page{background:var(--farm-page);color:var(--farm-ink);font-size:3.733333vw;l
 
 .orders-page { padding-top: 2.666667vw; }
 .orders-banner {
+  margin-top: 2.133333vw;
   padding: 1.866667vw 3.2vw; border-radius: 2.4vw;
   background: var(--farm-notice); color: var(--farm-muted); font-size: 3.2vw;
 }
