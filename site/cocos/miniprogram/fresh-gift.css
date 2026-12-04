@@ -206,3 +206,5 @@ wx-page{background:var(--farm-page);color:var(--farm-ink);font-size:3.733333vw;l
   padding: 2.666667vw 4.266667vw calc(2.666667vw + env(safe-area-inset-bottom));
   background: var(--farm-page);
 }
+
+.gift-counter{display:flex;align-items:center;justify-content:space-evenly;margin-top:1.6vw}.gift-counter button{margin:0;padding:0;min-width:6.4vw;min-height:6.93vw;line-height:6.93vw;font-size:4.27vw;background:var(--farm-surface)}

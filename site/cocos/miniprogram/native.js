@@ -17,7 +17,12 @@ function act(name,el){
  if(name==='manage')return route('mpAddresses');
  if(current==='mpAddresses'&&['add','edit','remove','save','chooseLocation','region'].includes(name)){if(addressAction(name,el,note))render();return;}
  const row=window.previewGifts.entries().find(item=>item.route===current);
- if(name==='pickVegetable'&&row){const list=window.previewGifts.selection(row.tier),name=el.dataset.name;if(list.includes(name))window.previewGifts.select(row.tier,list.filter(v=>v!==name));else if(list.length<row.portions)window.previewGifts.select(row.tier,[...list,name]);render();return;}
+ if(name==='pickVegetable'&&row){
+  const list=window.previewGifts.selection(row.tier),vegetable=el.dataset.name;
+  if(el.dataset.action==='remove'){const index=list.indexOf(vegetable);if(index>=0)list.splice(index,1);}
+  else if(list.length<row.portions)list.push(vegetable);
+  window.previewGifts.select(row.tier,list);render();return;
+ }
  if(name==='submit'&&row){if(window.previewGifts.claim(row.tier,window.previewGifts.selection(row.tier)))render();return;}
  if(name==='goBack')return back();
  if(name==='all'){messages.forEach(m=>m.read=true);}
@@ -75,7 +80,7 @@ function render(){
  const detail={icon:selectedMessage.icon,kind:selectedMessage.id,category:selectedMessage.category,title:selectedMessage.text,message:selectedMessage.summary,details:[]};
  const fixture=window.previewGifts,items=fixture.entries(),item=items.find(row=>row.route===current);
  const savedAddresses=addressRows();if(!savedAddresses.some(row=>row.id===selectedAddress))selectedAddress=savedAddresses.find(row=>row.primary)?.id||savedAddresses[0]?.id||'';
- const selected=item?fixture.selection(item.tier):[],giftData=current==='mpGifts'?{items,streak:4}:item?{item,portions:item.portions,days:item.days,selected,choices:fixture.choices.map(name=>({name,checked:selected.includes(name)})),addressId:selectedAddress,addresses:savedAddresses}:{};
+ const selected=item?fixture.selection(item.tier):[],giftData=current==='mpGifts'?{items,streak:4}:item?{item,portions:item.portions,days:item.days,selected,choices:fixture.choices.map(name=>({name,count:selected.filter(value=>value===name).length})),addressId:selectedAddress,addresses:savedAddresses}:{};
  const template=pageSources[page];
  document.querySelector('#page').replaceChildren(element($gwx('./pages/'+template+'.wxml')({...data,...giftData,...(current==='mpAddresses'?addressData():{}),loading:current==='mpEntry',detail,createdAtDisplay:selectedMessage.dateDisplay+' '+selectedMessage.time,target:true,targetLabel:selectedMessage.id==='order'?'查看订单':'查看菜园'})));
  parent.postMessage({nativeReady:current},location.origin);
